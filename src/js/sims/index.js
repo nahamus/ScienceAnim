@@ -23,11 +23,11 @@ const ORDER = [
   // biology
   'dna', 'natural-selection', 'ecosystem', 'epidemic', 'turing-patterns', 'neuron', 'vision', 'white-blood-cells', 'flocking', 'fireflies', 'antibiotic-resistance', 'crispr', 'red-blood-cells',
   // math
-  'galton', 'fourier', 'logistic-map', 'lorenz', 'mandelbrot', 'phyllotaxis', 'traffic', 'cooperation', 'small-world', 'bayes', 'monte-carlo',
+  'galton', 'fourier', 'logistic-map', 'lorenz', 'mandelbrot', 'phyllotaxis', 'traffic', 'cooperation', 'small-world', 'bayes', 'monte-carlo', 'primes',
   // cs
-  'sorting', 'pathfinding', 'tsp', 'huffman', 'hamming', 'rsa', 'blockchain', 'life',
+  'sorting', 'pathfinding', 'tsp', 'huffman', 'hamming', 'aes', 'rsa', 'post-quantum', 'blockchain', 'life',
   // technology
-  'binary', 'logic-gates', 'cpu', 'networking', 'radio', 'screens', 'semiconductors', 'power-grid', 'turbines',
+  'binary', 'logic-gates', 'cpu', 'networking', 'tcp-udp', 'radio', 'screens', 'semiconductors', 'power-grid', 'turbines',
   // earth
   'seasons', 'coriolis', 'lightning', 'tornado', 'rainbows', 'sky-colour', 'aurora', 'greenhouse', 'forest-fire', 'seismic-waves', 'dinosaur-asteroid',
 ];
