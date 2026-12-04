@@ -49,11 +49,13 @@
   <url><loc>https://scienceanim.nahamus.com/sim/self-assembly/</loc></url>
   <url><loc>https://scienceanim.nahamus.com/sim/snowflakes/</loc></url>
   <url><loc>https://scienceanim.nahamus.com/sim/spectra/</loc></url>
+  <url><loc>https://scienceanim.nahamus.com/sim/aes/</loc></url>
   <url><loc>https://scienceanim.nahamus.com/sim/blockchain/</loc></url>
   <url><loc>https://scienceanim.nahamus.com/sim/hamming/</loc></url>
   <url><loc>https://scienceanim.nahamus.com/sim/huffman/</loc></url>
   <url><loc>https://scienceanim.nahamus.com/sim/life/</loc></url>
   <url><loc>https://scienceanim.nahamus.com/sim/pathfinding/</loc></url>
+  <url><loc>https://scienceanim.nahamus.com/sim/post-quantum/</loc></url>
   <url><loc>https://scienceanim.nahamus.com/sim/rsa/</loc></url>
   <url><loc>https://scienceanim.nahamus.com/sim/sorting/</loc></url>
   <url><loc>https://scienceanim.nahamus.com/sim/tsp/</loc></url>
@@ -77,6 +79,7 @@
   <url><loc>https://scienceanim.nahamus.com/sim/mandelbrot/</loc></url>
   <url><loc>https://scienceanim.nahamus.com/sim/monte-carlo/</loc></url>
   <url><loc>https://scienceanim.nahamus.com/sim/phyllotaxis/</loc></url>
+  <url><loc>https://scienceanim.nahamus.com/sim/primes/</loc></url>
   <url><loc>https://scienceanim.nahamus.com/sim/small-world/</loc></url>
   <url><loc>https://scienceanim.nahamus.com/sim/traffic/</loc></url>
   <url><loc>https://scienceanim.nahamus.com/sim/accelerator/</loc></url>
@@ -122,5 +125,6 @@
   <url><loc>https://scienceanim.nahamus.com/sim/radio/</loc></url>
   <url><loc>https://scienceanim.nahamus.com/sim/screens/</loc></url>
   <url><loc>https://scienceanim.nahamus.com/sim/semiconductors/</loc></url>
+  <url><loc>https://scienceanim.nahamus.com/sim/tcp-udp/</loc></url>
   <url><loc>https://scienceanim.nahamus.com/sim/turbines/</loc></url>
 </urlset>
