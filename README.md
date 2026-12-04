@@ -2,7 +2,7 @@
 
 Cinematic, interactive simulations of the ideas behind science, all running live in the browser. Every simulation tells a short **guided story** (narrated chapters that set up the scene and change parameters smoothly), then hands you the controls to explore.
 
-**87 simulations across 10 fields:**
+**126 simulations across 10 fields** (the table lists a selection):
 
 | Field | Simulations |
 | --- | --- |
@@ -12,9 +12,9 @@ Cinematic, interactive simulations of the ideas behind science, all running live
 | Astronomy | Moon phases & eclipses · Orbits & gravity (Kepler, three-body, sandbox) · Orbital manoeuvres (Hohmann transfer, rendezvous) · The life of stars (H–R diagram) · Hunting exoplanets (transits & wobble) · Ray-traced black hole (WebGL) · Gravitational waves from merging black holes (chirp, ring-down) |
 | Chemistry | Solid, liquid, gas (Lennard-Jones) · Molecule shapes (VSEPR, 3D) · Hydrogen orbitals · Reactions & equilibrium |
 | Biology | DNA (helix, replication, transcription, translation) · Natural selection · Predators & prey · Epidemics (SIR) · Turing patterns (reaction–diffusion) · Neuron action potential (Hodgkin–Huxley) · Flocking |
-| Mathematics | Galton board & the bell curve · Fourier epicycles · Logistic map & the road to chaos · Lorenz attractor · Mandelbrot & Julia sets (WebGL) · Golden angle / phyllotaxis |
-| Computer science | Sorting race · Pathfinding (BFS, Dijkstra, A*, greedy) · Travelling salesperson (greedy, 2-opt, annealing) · Huffman compression (tree building, entropy limit) · Error-correcting codes (Hamming(7,4), noisy picture) · Public-key encryption (RSA with BigInt, square-and-multiply, factoring attack) · Hashing & blockchains (real SHA-256, proof of work, tampering) · Game of Life |
-| Technology | Binary numbers · Logic gates & adders · Inside a CPU (fetch–decode–execute) · How the internet works (packet routing) · Radio, TV & wireless (AM/FM/digital) · How screens make pictures · The power grid |
+| Mathematics | Galton board & the bell curve · Fourier epicycles · Logistic map & the road to chaos · Lorenz attractor · Mandelbrot & Julia sets (WebGL) · Golden angle / phyllotaxis · Prime numbers (sieve of Eratosthenes, prime number theorem, twin primes, Ulam spiral) |
+| Computer science | Sorting race · Pathfinding (BFS, Dijkstra, A*, greedy) · Travelling salesperson (greedy, 2-opt, annealing) · Huffman compression (tree building, entropy limit) · Error-correcting codes (Hamming(7,4), noisy picture) · Shared-key encryption (real AES-128 step by step, avalanche effect, ECB vs counter mode) · Public-key encryption (RSA with BigInt, square-and-multiply, factoring attack) · Post-quantum encryption (Shor vs Grover, lattices, a real toy learning-with-errors cryptosystem) · Hashing & blockchains (real SHA-256, proof of work, tampering) · Game of Life |
+| Technology | Binary numbers · Logic gates & adders · Inside a CPU (fetch–decode–execute) · How the internet works (packet routing) · TCP vs UDP (handshake, ACKs, resends, congestion window sawtooth) · Radio, TV & wireless (AM/FM/digital) · How screens make pictures · The power grid |
 | Earth & climate | Why we have seasons · The Coriolis effect & hurricanes · Greenhouse effect · Seismic waves & Earth's core |
 
 ## Running
