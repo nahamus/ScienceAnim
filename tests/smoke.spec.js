@@ -235,6 +235,37 @@ test.describe('gallery', () => {
     expect(first).toBe('gravity');
   });
 
+  test('"Continue where you left off" reopens a simulation on the chapter it was on', async ({ page }) => {
+    await page.route((url) => !isLocal(url.href), (route) => route.abort());
+    const row = page.locator('.continue');
+    // an embedded player is someone else's page: it records nothing
+    await page.goto('./#/sim/projectile?embed=1');
+    await page.locator('.story-card').waitFor();
+    await page.goto('./#/');
+    await expect(page.locator('.field-tile').first()).toBeVisible();
+    await expect(row).toHaveCount(0);
+
+    await page.goto('./#/sim/projectile');
+    await expect(page.locator('.sc-step')).toHaveText('01 / 06');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('.sc-step')).toHaveText('03 / 06');
+    await page.keyboard.press('Escape');
+    const card = row.locator('.card');
+    await expect(card).toHaveCount(1);
+    await expect(card).toHaveAttribute('href', '#/sim/projectile?ch=3');
+    await expect(card.locator('.resume-note')).toHaveText('Chapter 3 of 6 · just now');
+    await card.dispatchEvent('click');
+    await expect(page.locator('.sc-step')).toHaveText('03 / 06');
+
+    await page.goto('./#/');
+    await row.locator('[data-act=forget]').click();
+    await expect(row).toHaveCount(0);
+    await page.reload();
+    await expect(page.locator('.field-tile').first()).toBeVisible();
+    await expect(row).toHaveCount(0);
+  });
+
   test('the browse page keeps its field and search in the address, and a simulation returns to it', async ({ page }) => {
     await page.route((url) => !isLocal(url.href), (route) => route.abort());
     await page.goto('./#/browse');

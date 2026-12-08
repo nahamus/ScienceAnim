@@ -60,11 +60,12 @@ src/
   sw.js                    offline service worker (versioned and filled in at build time)
   styles/main.css          design system (dark, glass panels, responsive)
   js/
-    main.js                hash router: #/ (gallery) and #/sim/<id>; registers the service worker
-    gallery.js             hero, filters, search, cards with real rendered thumbnails (cached in localStorage)
+    main.js                hash router: #/ (landing), #/browse, #/sim/<id>, #/sheet/<id>, #/lesson/<n>; registers the service worker
+    gallery.js             landing page (live hero, search suggestions, shelves, field tiles) and browse page (filters, search, cards with real rendered thumbnails, cached in localStorage)
     player.js              stage, story card, controls, live stats and charts, clip recording
     worksheet.js           printable worksheet built from a sim's story and quick checks
     lesson.js              lesson links: an ordered list of sims with a title
+    recent.js              simulations opened on this device and the chapter each was on, for "Continue where you left off" (localStorage only)
     categories.js          fields, colours and icons
     core/
       engine.js            Runner: canvas + DPR, frame loop, params & tweening, pointer input
