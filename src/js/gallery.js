@@ -3,10 +3,9 @@
 
 import { Runner } from './core/engine.js';
 import { CATEGORIES, CATEGORY, ICONS } from './categories.js';
-import { drawGlow, rgba, TAU } from './core/util.js';
 import { lessonHash, MAX_STEPS } from './lesson.js';
 import { copyText } from './player.js';
-import { START_HERE, NEW, FIELD_COVERS } from './sims/index.js';
+import { START_HERE, NEW, FIELD_COVERS, HERO } from './sims/index.js';
 
 const THUMB_VERSION = 'v2';
 const thumbCache = new Map();
@@ -133,6 +132,16 @@ export class Gallery {
     if (mode === 'browse') this.initBrowse(filter, query);
     else this.initHome();
     this.queueThumbs();
+    // "/" jumps to the search box, as on many sites, unless you're already typing somewhere
+    this.onKey = (e) => {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+      const input = el.querySelector('.search input');
+      if (!input) return;
+      e.preventDefault();
+      input.focus();
+      input.select();
+    };
+    addEventListener('keydown', this.onKey);
   }
 
   fields() {
@@ -160,23 +169,34 @@ export class Gallery {
     ];
     return `
       <section class="hero">
-        <canvas class="hero-bg"></canvas>
         <div class="hero-inner">
-          <div class="brand"><span class="logo"></span>ScienceAnim</div>
-          <h1>See how the universe <em>works</em>.</h1>
-          <p>Cinematic, interactive simulations of the ideas behind science — from quantum particles to black holes,
-          evolution to neural networks. Each one tells a short guided story, then lets you take the controls.</p>
-          <div class="hero-cta">
-            <form class="hero-search" role="search">
-              <label class="search">${ICONS.search}<input type="search" name="q" placeholder="Search ${n} simulations…" aria-label="Search simulations"></label>
-            </form>
-            <button class="btn" data-hero="random" title="Open a random simulation">Surprise me</button>
+          <div class="hero-text">
+            <div class="brand"><span class="logo"></span>ScienceAnim</div>
+            <h1>See how the universe <em>works</em>.</h1>
+            <p>Cinematic, interactive simulations of the ideas behind science — from quantum particles to black holes,
+            evolution to neural networks. Each one tells a short guided story, then lets you take the controls.</p>
+            <div class="hero-cta">
+              <form class="hero-search" role="search">
+                <label class="search">${ICONS.search}<input type="search" name="q" placeholder="Search ${n} simulations…" aria-label="Search simulations"
+                  role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest-list" autocomplete="off" spellcheck="false"><kbd class="slash" title="Press / to search">/</kbd></label>
+                <ul class="suggest" id="suggest-list" role="listbox" aria-label="Suggestions" hidden></ul>
+              </form>
+              <button class="btn" data-hero="random" title="Open a random simulation">Surprise me</button>
+            </div>
+            <div class="hero-meta">
+              <span><b>${n}</b> simulations</span>
+              <span><b>${fields.length}</b> fields of STEM</span>
+              <span><b>100%</b> real-time, in your browser</span>
+            </div>
           </div>
-          <div class="hero-meta">
-            <span><b>${n}</b> simulations</span>
-            <span><b>${fields.length}</b> fields of STEM</span>
-            <span><b>100%</b> real-time, in your browser</span>
-          </div>
+          <figure class="hero-stage">
+            <a class="hs-screen"><div class="thumb-img"></div><div class="hs-live"></div></a>
+            <figcaption>
+              <span class="hs-field"></span>
+              <a class="hs-title"></a>
+              <button class="icon-btn sm hs-next" title="Show another simulation" aria-label="Show another simulation">${ICONS.shuffle}</button>
+            </figcaption>
+          </figure>
         </div>
       </section>
       <div class="home-body">
@@ -203,11 +223,7 @@ export class Gallery {
     const el = this.el;
     el.querySelector('[data-slot=start]').replaceWith(this.shelf('Start here', 'A favourite from six different fields', START_HERE));
     el.querySelector('[data-slot=new]').replaceWith(this.shelf('New', 'The latest simulations', NEW));
-    el.querySelector('.hero-search').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const q = e.currentTarget.q.value.trim();
-      location.hash = q ? `#/browse?q=${encodeURIComponent(q)}` : '#/browse';
-    });
+    this.suggest = new Suggest(el.querySelector('.hero-search'), this.sims);
     el.querySelector('[data-hero=random]').addEventListener('click', () => {
       location.hash = `#/sim/${this.sims[Math.floor(Math.random() * this.sims.length)].id}`;
     });
@@ -217,7 +233,7 @@ export class Gallery {
       const cached = t.dataset.id && cachedThumb(t.dataset.id);
       if (cached) t.querySelector('.thumb-img').style.backgroundImage = `url(${cached})`;
     }
-    this.hero = new HeroField(el.querySelector('.hero-bg'));
+    this.hero = new HeroStage(el.querySelector('.hero-stage'), this.byId);
   }
 
   /** A titled row of cards that scrolls sideways. */
@@ -258,7 +274,7 @@ export class Gallery {
                 ${AGE_BANDS.map((b) => `<option value="${b.id}">Ages ${b.id.replace('-', '–')}</option>`).join('')}
               </select>
             </label>
-            <label class="search">${ICONS.search}<input type="search" placeholder="Search topics…" aria-label="Search simulations"></label>
+            <label class="search">${ICONS.search}<input type="search" placeholder="Search topics…" aria-label="Search simulations"><kbd class="slash" title="Press / to search">/</kbd></label>
             <button class="btn lesson-toggle" aria-pressed="false" aria-label="Make a lesson" title="Pick simulations to teach in order, then share one link">${ICONS.book}<span>Make a lesson</span></button>
           </div>
           <div class="pills">
@@ -491,14 +507,21 @@ export class Gallery {
       const n = this.sims.filter((s) => forAge(s) && (b.dataset.f === 'all' || s.category === b.dataset.f)).length;
       b.querySelector('small').textContent = n;
     });
-    let shown = 0;
+    // with a search, the best matches come first (CSS order, so the cards stay put in the page);
+    // without one, the usual order
+    const matches = [];
     this.gridCards.forEach((c, i) => {
       const s = this.sims[i];
-      const hay = [s.title, s.tagline, s.blurb, CATEGORY[s.category].name, ...(s.keywords || []), ...(s.topics || [])].join(' ').toLowerCase();
-      const ok = (this.filter === 'all' || s.category === this.filter) && forAge(s) && (!this.query || hay.includes(this.query));
-      c.hidden = !ok;
-      if (ok) c.style.setProperty('--i', shown++);
+      const score = (this.filter === 'all' || s.category === this.filter) && forAge(s) ? searchScore(s, this.query) : 0;
+      c.hidden = !score;
+      if (score) matches.push({ c, i, score });
     });
+    if (this.query) matches.sort((a, b) => b.score - a.score || a.i - b.i);
+    matches.forEach(({ c }, k) => {
+      c.style.setProperty('--i', k);
+      c.style.order = this.query ? k : '';
+    });
+    const shown = matches.length;
     this.el.querySelector('.empty').hidden = shown > 0;
 
     const field = CATEGORY[this.filter];
@@ -585,6 +608,7 @@ export class Gallery {
     if (activeGallery === this) activeGallery = null;
     this.thumbObserver?.disconnect();
     this.hero?.destroy();
+    removeEventListener('keydown', this.onKey);
     this.cards.forEach((c) => this.stopPreview(c));
     this.el.remove();
   }
@@ -631,73 +655,204 @@ export function renderThumb(s, width = 560, height = 350) {
   }
 }
 
-/** Animated constellation behind the hero text. */
-class HeroField {
-  constructor(canvas) {
-    this.c = canvas;
-    this.g = canvas.getContext('2d');
-    this.pts = [];
-    const cols = CATEGORIES.map((c) => c.color);
-    for (let i = 0; i < 90; i++)
-      this.pts.push({ x: Math.random(), y: Math.random(), vx: (Math.random() - 0.5) * 0.02, vy: (Math.random() - 0.5) * 0.02, r: 1 + Math.random() * 2.2, c: cols[i % cols.length], ph: Math.random() * TAU });
-    this.mouse = { x: -1, y: -1 };
-    this.onMove = (e) => {
-      const r = this.c.getBoundingClientRect();
-      this.mouse.x = (e.clientX - r.left) / r.width;
-      this.mouse.y = (e.clientY - r.top) / r.height;
-    };
-    window.addEventListener('pointermove', this.onMove);
-    let last = performance.now();
-    // "reduce motion" in the device's settings: draw the starfield once and leave it still
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const loop = (t) => {
-      if (!still) this.raf = requestAnimationFrame(loop);
-      const dt = Math.min(0.05, (t - last) / 1000);
-      last = t;
-      this.draw(dt, t / 1000);
-    };
-    this.raf = requestAnimationFrame(loop);
+/**
+ * How well a simulation matches a search, 0 for no match. Every word must appear somewhere; where it
+ * appears decides the weight: the title counts most, then keywords and topics, the field, the text.
+ */
+export function searchScore(s, query) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return 1;
+  const title = s.title.toLowerCase();
+  const tags = [...(s.keywords || []), ...(s.topics || [])].join(' ').toLowerCase();
+  const field = CATEGORY[s.category]?.name.toLowerCase() || '';
+  const text = `${s.tagline || ''} ${s.blurb || ''}`.toLowerCase();
+  let score = 0;
+  for (const w of words) {
+    const wordStart = new RegExp(`(^|[^a-z0-9])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
+    let best = 0;
+    if (wordStart.test(title)) best = 100;
+    else if (title.includes(w)) best = 60;
+    else if (tags.includes(w)) best = 40;
+    else if (field.includes(w)) best = 25;
+    else if (text.includes(w)) best = 10;
+    if (!best) return 0;
+    score += best;
   }
-  draw(dt, t) {
-    const c = this.c, g = this.g;
-    const dpr = Math.min(2, devicePixelRatio || 1);
-    const W = c.clientWidth, H = c.clientHeight;
-    if (c.width !== Math.round(W * dpr)) (c.width = Math.round(W * dpr)), (c.height = Math.round(H * dpr));
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.clearRect(0, 0, W, H);
-    const P = this.pts;
-    for (const p of P) {
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      if (p.x < 0 || p.x > 1) p.vx *= -1;
-      if (p.y < 0 || p.y > 1) p.vy *= -1;
-      const dx = p.x - this.mouse.x, dy = (p.y - this.mouse.y) * (H / W);
-      const d2 = dx * dx + dy * dy;
-      if (d2 < 0.02) {
-        p.x += (dx / Math.sqrt(d2 + 1e-6)) * 0.03 * dt;
-        p.y += (dy / Math.sqrt(d2 + 1e-6)) * 0.03 * dt;
-      }
+  return score;
+}
+
+/** Address of a simulation's prebuilt thumbnail, or one rendered here earlier, or null. */
+async function thumbUrl(id) {
+  const files = await loadPrebuilt();
+  if (files?.[id]) return `${import.meta.env.BASE_URL}thumbs/${files[id]}`;
+  return cachedThumb(id);
+}
+
+/**
+ * Search suggestions under the landing page's search box (the ARIA combobox pattern): the best five
+ * matches as you type, then "all results". Arrow keys move through them, Enter opens the highlighted
+ * one or, with none highlighted, the browse page with every result; Escape closes the list.
+ */
+class Suggest {
+  constructor(form, sims) {
+    this.form = form;
+    this.sims = sims;
+    this.input = form.querySelector('input');
+    this.list = form.querySelector('.suggest');
+    this.items = [];
+    this.active = -1;
+    this.input.addEventListener('input', () => this.update());
+    this.input.addEventListener('focus', () => this.update());
+    this.input.addEventListener('keydown', (e) => this.key(e));
+    // clicking an option must not blur the input first, or the list would close under the pointer
+    this.list.addEventListener('pointerdown', (e) => e.preventDefault());
+    // options are plain elements (a link inside an option is a control inside a control): a click opens it
+    this.list.addEventListener('click', (e) => {
+      const li = e.target.closest('[role=option]');
+      if (li) this.go(this.items[+li.id.slice(3)].href);
+    });
+    this.input.addEventListener('blur', () => this.close());
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      this.go(this.items[this.active]?.href || this.resultsHref());
+    });
+  }
+
+  resultsHref() {
+    const q = this.input.value.trim();
+    return q ? `#/browse?q=${encodeURIComponent(q)}` : '#/browse';
+  }
+
+  update() {
+    const q = this.input.value.trim();
+    if (!q) return this.close();
+    const ranked = this.sims
+      .map((s, i) => ({ s, i, score: searchScore(s, q) }))
+      .filter((r) => r.score)
+      .sort((a, b) => b.score - a.score || a.i - b.i);
+    const top = ranked.slice(0, 5);
+    const esc = (t) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+    this.items = [
+      ...top.map(({ s }) => ({ href: `#/sim/${s.id}`, id: s.id })),
+      { href: this.resultsHref(), all: true },
+    ];
+    this.list.innerHTML =
+      top
+        .map(({ s }, k) => {
+          const cat = CATEGORY[s.category];
+          return `<li role="option" id="sg-${k}" aria-selected="false" style="--c:${cat.color}">
+            <span class="sg-row"><span class="sg-thumb" data-id="${s.id}"></span>
+            <span class="sg-text"><b>${s.title}</b><small><i>${cat.icon}</i>${cat.name} · ${s.tagline || ''}</small></span></span></li>`;
+        })
+        .join('') +
+      `<li role="option" id="sg-${top.length}" aria-selected="false" class="sg-all"><span class="sg-row">${
+        ranked.length ? `See all ${ranked.length} result${ranked.length === 1 ? '' : 's'} for “${esc(q)}”` : `No simulations match “${esc(q)}”. Browse all`
+      } ${ICONS.next}</span></li>`;
+    for (const t of this.list.querySelectorAll('.sg-thumb'))
+      thumbUrl(t.dataset.id).then((url) => url && (t.style.backgroundImage = `url(${url})`));
+    this.list.hidden = false;
+    this.input.setAttribute('aria-expanded', 'true');
+    this.setActive(-1);
+  }
+
+  setActive(k) {
+    this.active = k;
+    this.list.querySelectorAll('[role=option]').forEach((li, i) => li.setAttribute('aria-selected', String(i === k)));
+    if (k >= 0) this.input.setAttribute('aria-activedescendant', `sg-${k}`);
+    else this.input.removeAttribute('aria-activedescendant');
+  }
+
+  key(e) {
+    const open = !this.list.hidden;
+    const n = this.items.length;
+    if (e.key === 'ArrowDown' && open) this.setActive((this.active + 1) % n);
+    else if (e.key === 'ArrowUp' && open) this.setActive(this.active <= 0 ? n - 1 : this.active - 1);
+    else if (e.key === 'Escape' && open) this.close();
+    else return;
+    e.preventDefault();
+  }
+
+  go(href) {
+    this.close();
+    location.hash = href;
+  }
+
+  close() {
+    this.list.hidden = true;
+    this.input.setAttribute('aria-expanded', 'false');
+    this.setActive(-1);
+  }
+}
+
+/**
+ * The landing page's live simulation: one of HERO, at random, running in a frame beside the headline.
+ * Until it starts (and for anyone who asks for reduced motion) its thumbnail stands in. It only runs
+ * while the frame is on screen, so scrolling down the page, or leaving the tab, costs nothing.
+ */
+class HeroStage {
+  constructor(fig, byId) {
+    this.fig = fig;
+    this.ids = HERO.filter((id) => byId.has(id));
+    this.byId = byId;
+    this.still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.visible = true;
+    this.k = Math.floor(Math.random() * this.ids.length);
+    fig.querySelector('.hs-next').addEventListener('click', () => this.show(this.k + 1));
+    if (typeof IntersectionObserver !== 'undefined') {
+      this.io = new IntersectionObserver(([e]) => {
+        this.visible = e.isIntersecting;
+        if (!this.runner) return;
+        if (this.visible) this.runner.start();
+        else this.runner.stop();
+      });
+      this.io.observe(fig);
     }
-    g.lineWidth = 1;
-    for (let i = 0; i < P.length; i++)
-      for (let j = i + 1; j < P.length; j++) {
-        const a = P[i], b = P[j];
-        const dx = (a.x - b.x) * W, dy = (a.y - b.y) * H;
-        const d = Math.hypot(dx, dy);
-        if (d < 150) {
-          g.strokeStyle = rgba(a.c, (1 - d / 150) * 0.22);
-          g.beginPath();
-          g.moveTo(a.x * W, a.y * H);
-          g.lineTo(b.x * W, b.y * H);
-          g.stroke();
-        }
-      }
-    g.globalCompositeOperation = 'lighter';
-    for (const p of P) drawGlow(g, p.x * W, p.y * H, p.r * (7 + 2 * Math.sin(t * 1.5 + p.ph)), p.c);
-    g.globalCompositeOperation = 'source-over';
+    if (this.ids.length) this.show(this.k);
+    else fig.hidden = true;
   }
+
+  async show(k) {
+    this.k = (k + this.ids.length) % this.ids.length;
+    const entry = this.byId.get(this.ids[this.k]);
+    const token = (this.token = {});
+    const cat = CATEGORY[entry.category];
+    const fig = this.fig;
+    fig.style.setProperty('--c', cat.color);
+    for (const a of fig.querySelectorAll('.hs-screen, .hs-title')) a.href = `#/sim/${entry.id}`;
+    fig.querySelector('.hs-screen').setAttribute('aria-label', `Open ${entry.title}`);
+    fig.querySelector('.hs-title').textContent = entry.title;
+    fig.querySelector('.hs-field').innerHTML = `<i>${cat.icon}</i>${cat.name}`;
+    const img = fig.querySelector('.thumb-img');
+    img.style.backgroundImage = '';
+    thumbUrl(entry.id).then((url) => token === this.token && url && (img.style.backgroundImage = `url(${url})`));
+
+    fig.classList.remove('live');
+    const old = this.runner;
+    this.runner = null;
+    if (old) setTimeout(() => old.destroy(), 300); // after the fade back to the still
+    if (this.still || EXPORTING) return;
+    let def;
+    try {
+      def = await entry.load();
+    } catch {
+      return; // offline and not cached: the still stays
+    }
+    if (token !== this.token || !fig.isConnected) return;
+    try {
+      const r = new Runner(fig.querySelector('.hs-live'), def, { interactive: false, thumbnail: true, maxDpr: 1.5 });
+      warmUp(r, def, 60);
+      r.step(1 / 60);
+      this.runner = r;
+      if (this.visible) r.start();
+      fig.classList.add('live');
+    } catch (err) {
+      console.warn('hero simulation failed', err);
+    }
+  }
+
   destroy() {
-    cancelAnimationFrame(this.raf);
-    window.removeEventListener('pointermove', this.onMove);
+    this.token = null;
+    this.io?.disconnect();
+    this.runner?.destroy();
   }
 }

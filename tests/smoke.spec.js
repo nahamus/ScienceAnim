@@ -171,6 +171,70 @@ test.describe('gallery', () => {
     await page.locator('.player').waitFor();
   });
 
+  test('the hero plays a live simulation only while it is on screen', async ({ page }) => {
+    const errors = await watchErrors(page);
+    await page.goto('./');
+    const stage = page.locator('.hero-stage');
+    await expect(stage).toHaveClass(/live/);
+    const title = await page.locator('.hs-title').innerText();
+    await page.locator('.hs-next').click();
+    await expect(page.locator('.hs-title')).not.toHaveText(title);
+    await expect(stage).toHaveClass(/live/);
+    // compare two snapshots of the canvas a moment apart
+    const moving = () =>
+      page.evaluate(() => new Promise((r) => {
+        const c = document.querySelector('.hs-live canvas');
+        const a = c.toDataURL();
+        setTimeout(() => r(a !== c.toDataURL()), 500);
+      }));
+    expect(await moving()).toBe(true);
+    await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+    await page.waitForTimeout(300);
+    expect(await moving(), 'still running while scrolled away').toBe(false);
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.waitForTimeout(300);
+    expect(await moving()).toBe(true);
+    await page.locator('.hs-title').click();
+    await expect(page).toHaveURL(/#\/sim\/[\w-]+/);
+    expect(errors).toEqual([]);
+  });
+
+  test('search suggests simulations as you type, from the keyboard too', async ({ page }) => {
+    await page.route((url) => !isLocal(url.href), (route) => route.abort());
+    await page.goto('./');
+    const input = page.locator('.hero-search input');
+    await page.locator('h1').click(); // focus the page, not a field
+    await page.keyboard.press('/');
+    await expect(input).toBeFocused();
+    await page.keyboard.type('orbit');
+    const options = page.locator('.suggest [role=option]');
+    await expect(input).toHaveAttribute('aria-expanded', 'true');
+    await expect(options.first()).toContainText('Orbits & Gravity'); // a title match ranks first
+    await expect(options.last()).toContainText('See all');
+    await page.keyboard.press('ArrowDown');
+    await expect(input).toHaveAttribute('aria-activedescendant', 'sg-0');
+    await expect(options.first()).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.suggest')).toBeHidden();
+    await expect(input).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.type('s'); // "orbits": the list comes back
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/#\/sim\/gravity/);
+
+    // a click (or tap) opens a suggestion too
+    await page.goto('./');
+    await page.locator('.hero-search input').fill('dna');
+    await page.locator('.suggest [role=option]').first().click();
+    await expect(page).toHaveURL(/#\/sim\/dna/);
+
+    // the browse page ranks its results the same way
+    await page.goto('./#/browse?q=orbit');
+    const first = await page.evaluate(() =>
+      [...document.querySelectorAll('.grid .card:not([hidden])')].sort((a, b) => +a.style.order - +b.style.order)[0].dataset.id);
+    expect(first).toBe('gravity');
+  });
+
   test('the browse page keeps its field and search in the address, and a simulation returns to it', async ({ page }) => {
     await page.route((url) => !isLocal(url.href), (route) => route.abort());
     await page.goto('./#/browse');

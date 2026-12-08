@@ -37,6 +37,10 @@ const ORDER = [
 // these cards also get a "New" badge. Trim NEW as additions stop being recent.
 export const START_HERE = ['black-hole', 'double-pendulum', 'llm-sampling', 'dna', 'mandelbrot', 'seasons'];
 export const NEW = ['aes', 'post-quantum', 'tcp-udp', 'primes', 'crispr', 'schrodingers-cat', 'red-blood-cells'];
+// The live simulation in the landing page's hero: one at random per visit, and "show another" steps through.
+// Keep to cheap, canvas-only sims (a few ms a frame on a laptop) that look good in their thumbnail chapter:
+// this runs on every phone that opens the site.
+export const HERO = ['pendulum-wave', 'gravitational-waves', 'fourier', 'em-radiation', 'gravity', 'lorenz'];
 // The picture on each field's tile in "Explore by field": a striking sim not already in the shelves above.
 export const FIELD_COVERS = {
   physics: 'refraction',

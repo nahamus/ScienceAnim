@@ -33,7 +33,7 @@ The first `npm test` needs a browser: `npx playwright install chromium`. Run one
 
 **Workflow:** make a short-lived branch for each change and open a pull request into `master`. GitHub Actions (`.github/workflows/ci.yml`) lints and runs the smoke tests on every pull request, split across 4 parallel jobs. Merging into `master` runs them again, and if they pass, it builds the site and publishes it to the `gh-pages` branch. That makes `master` exactly what's live. CI runners have no GPU, so there the two WebGL simulations are tested at reduced resolution. Before publishing, CI renders every gallery thumbnail once (`npm run thumbs`), so visitors download small images instead of running each simulation; any thumbnail missing from `dist/thumbs/index.json` is rendered live in the browser. The same step renders each simulation's 1200×630 link preview and points its page at it; a page whose preview fails keeps the site-wide card (`public/og/site.png`). Finally `tools/keep-previous.mjs` copies the live build's code files (listed in its `build-files.json`) into the new one, so a tab opened before the deploy can still load simulations it hasn't opened yet; only one previous build is ever kept.
 
-Keyboard in a simulation: `Space` pause · `←`/`→` chapters · `R` restart · `F` fullscreen · `C` controls panel · `H` hide interface · `Esc` back.
+Keyboard in a simulation: `Space` pause · `←`/`→` chapters · `R` restart · `F` fullscreen · `C` controls panel · `H` hide interface · `Esc` back. On the landing and browse pages, `/` jumps to search.
 
 **Shareable links.** The address bar always describes what's on screen, e.g. `#/sim/projectile?ch=2&angle=30&drag=0.01`: `ch` is the story chapter (1-based, as on the story card), and each control appears by its `key` only when it differs from what that chapter sets. Opening such a link jumps to that chapter with those settings and turns auto-play off. The link button in the player copies it as the simulation's own page, e.g. `https://scienceanim.nahamus.com/sim/projectile/?ch=2&angle=30` (or opens the share sheet on phones). Each of those pages is built from `index.html` with that simulation's title, description and thumbnail as Open Graph tags, so links preview properly in chat apps, social posts and search results; the app then swaps the address back to the `#/sim/` form. `dist/sitemap.xml` lists every page. Unknown keys are ignored and out-of-range values are clamped, so renaming a control's `key` breaks old links to that control only. The format lives in `src/js/share.js`.
 
@@ -71,7 +71,7 @@ src/
       gl.js                fullscreen fragment-shader helper
       util.js              maths, colour maps, glow sprites, drawing helpers, spatial hash
     sims/
-      index.js             registers every sims/<field>/<name>.js (lazy-loaded) and sets display order and the landing page contents (START_HERE, NEW, FIELD_COVERS)
+      index.js             registers every sims/<field>/<name>.js (lazy-loaded) and sets display order and the landing page contents (HERO, START_HERE, NEW, FIELD_COVERS)
       physics/ ai/ astronomy/ chemistry/ biology/ math/ cs/ tech/ earth/
 tools/
   sim-manifest.js          Vite plugin: reads each sim's gallery metadata at build time

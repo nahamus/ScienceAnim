@@ -13,6 +13,12 @@ const SCREENS = {
     await page.goto('./#/');
     await expect(page.locator('.field-tile').first()).toBeVisible();
   },
+  'search suggestions': async (page) => {
+    await page.goto('./#/');
+    await page.locator('.hero-search input').fill('light');
+    await expect(page.locator('.suggest [role=option]').first()).toBeVisible();
+    await page.locator('.hero-search input').press('ArrowDown');
+  },
   'browse page': async (page) => {
     await page.goto('./#/browse?f=physics');
     await expect(page.locator('.grid .card').first()).toBeVisible();
