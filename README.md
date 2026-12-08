@@ -87,7 +87,7 @@ Each simulation is its own code chunk, downloaded only when it is opened (or whe
 
 ### Adding a simulation
 
-Create `src/js/sims/<field>/<id>.js` exporting a definition; it is picked up automatically (add the id to `ORDER` in `sims/index.js` to place it, and to the front of `NEW` there so it gets the home page's *New* shelf and badge; drop ids from the end of `NEW` once they stop being recent). `id`, `title`, `category`, `tagline`, `blurb`, `ages` and `topics` (and `keywords`, if used) must be plain literals, because the gallery reads them at build time without loading the simulation. Restart `npm run dev` after adding a new file.
+Create `src/js/sims/<field>/<id>.js` exporting a definition; it is picked up automatically (add the id to `ORDER` in `sims/index.js` to place it, and to the front of `NEW` there so it gets the home page's *New* shelf and badge; drop ids from the end of `NEW` once they stop being recent). `id`, `title`, `category`, `tagline`, `blurb`, `ages` and `topics` (and `keywords`, if used) must be plain literals, and `story` an inline array of chapter objects (the gallery counts them to show each story's length), because the gallery reads them at build time without loading the simulation. Restart `npm run dev` after adding a new file.
 
 ```js
 export default {
