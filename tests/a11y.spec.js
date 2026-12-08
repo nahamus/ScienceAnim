@@ -13,6 +13,13 @@ const SCREENS = {
     await page.goto('./#/');
     await expect(page.locator('.field-tile').first()).toBeVisible();
   },
+  'landing page for a returning visitor': async (page) => {
+    await page.addInitScript(() =>
+      localStorage.setItem('sa-recent', JSON.stringify([{ id: 'projectile', ch: 2, of: 6, t: Date.now() }, { id: 'life', ch: 0, of: 0, t: Date.now() - 864e5 }])),
+    );
+    await page.goto('./#/');
+    await expect(page.locator('.continue .card')).toHaveCount(2);
+  },
   'search suggestions': async (page) => {
     await page.goto('./#/');
     await page.locator('.hero-search input').fill('light');

@@ -6,6 +6,20 @@ import { CATEGORIES, CATEGORY, ICONS } from './categories.js';
 import { lessonHash, MAX_STEPS } from './lesson.js';
 import { copyText } from './player.js';
 import { START_HERE, NEW, FIELD_COVERS, HERO } from './sims/index.js';
+import { recentVisits, clearVisits } from './recent.js';
+
+/** "just now", "today", "yesterday", "3 days ago", "2 weeks ago", "4 months ago" for a time in ms. */
+export function sinceLabel(t, now = Date.now()) {
+  const day = 86400000;
+  const midnight = new Date(now).setHours(0, 0, 0, 0);
+  if (now - t < 60000) return 'just now';
+  if (t >= midnight) return 'today';
+  if (t >= midnight - day) return 'yesterday';
+  const days = Math.ceil((midnight - t) / day);
+  if (days < 14) return `${days} days ago`;
+  if (days < 60) return `${Math.round(days / 7)} weeks ago`;
+  return `${Math.round(days / 30)} months ago`;
+}
 
 const THUMB_VERSION = 'v2';
 const thumbCache = new Map();
@@ -222,6 +236,8 @@ export class Gallery {
   initHome() {
     const el = this.el;
     el.querySelector('[data-slot=start]').replaceWith(this.shelf('Start here', 'A favourite from six different fields', START_HERE));
+    const resume = this.continueShelf();
+    if (resume) el.querySelector('.home-body').prepend(resume);
     el.querySelector('[data-slot=new]').replaceWith(this.shelf('New', 'The latest simulations', NEW));
     this.suggest = new Suggest(el.querySelector('.hero-search'), this.sims);
     el.querySelector('[data-hero=random]').addEventListener('click', () => {
@@ -234,6 +250,36 @@ export class Gallery {
       if (cached) t.querySelector('.thumb-img').style.backgroundImage = `url(${cached})`;
     }
     this.hero = new HeroStage(el.querySelector('.hero-stage'), this.byId);
+  }
+
+  /**
+   * "Continue where you left off": the simulations this browser opened lately, each opening on the
+   * chapter it was on. Only for returning visitors; null when there's nothing to continue.
+   */
+  continueShelf() {
+    const visits = recentVisits().filter((v) => this.byId.has(v.id));
+    if (!visits.length) return null;
+    const sec = document.createElement('section');
+    sec.className = 'shelf home-sec continue';
+    sec.setAttribute('aria-label', 'Continue where you left off');
+    sec.innerHTML = `<header class="sec-head"><h2>Continue where you left off</h2>
+      <button class="more" data-act="forget" title="Forget the simulations you opened on this device">Clear</button></header>
+      <div class="shelf-row"></div>`;
+    const row = sec.querySelector('.shelf-row');
+    const cards = visits.map((v, i) => {
+      const c = this.card(this.byId.get(v.id), v);
+      c.style.setProperty('--i', i);
+      row.appendChild(c);
+      return c;
+    });
+    this.cards.push(...cards);
+    sec.querySelector('[data-act=forget]').addEventListener('click', () => {
+      clearVisits();
+      cards.forEach((c) => this.stopPreview(c));
+      this.cards = this.cards.filter((c) => !cards.includes(c));
+      sec.remove();
+    });
+    return sec;
   }
 
   /** A titled row of cards that scrolls sideways. */
@@ -337,20 +383,32 @@ export class Gallery {
     this.initLesson();
   }
 
-  card(s) {
+  /** A simulation's card. With `visit` (from recent.js) it resumes: opens on that chapter and shows progress. */
+  card(s, visit = null) {
     const cat = CATEGORY[s.category];
     const a = document.createElement('a');
     a.className = 'card';
     a.href = `#/sim/${s.id}`;
     a.style.setProperty('--c', cat.color);
     a.dataset.id = s.id;
+    let foot = s.topics?.length ? `<p class="topics">${s.topics.join(' · ')}</p>` : '';
+    let progress = '';
+    if (visit) {
+      const finished = visit.of > 0 && visit.ch >= visit.of - 1;
+      // a finished story starts again from the top; otherwise pick up on the chapter it was on
+      if (visit.of > 0 && visit.ch > 0 && !finished) a.setAttribute('href', `#/sim/${s.id}?ch=${visit.ch + 1}`);
+      const where = !visit.of ? 'Opened' : finished ? 'Finished' : `Chapter ${visit.ch + 1} of ${visit.of}`;
+      foot = `<p class="topics resume-note">${where} · ${sinceLabel(visit.t)}</p>`;
+      if (visit.of) progress = `<span class="progress" style="--p:${((visit.ch + 1) / visit.of).toFixed(3)}"></span>`;
+      a.classList.add('resume');
+    }
     a.innerHTML = `
-      <div class="thumb"><div class="thumb-img"></div><div class="thumb-live"></div><span class="play">${ICONS.play}</span><span class="pick" aria-hidden="true"></span>${NEW.includes(s.id) ? '<span class="new-tag">New</span>' : ''}</div>
+      <div class="thumb"><div class="thumb-img"></div><div class="thumb-live"></div><span class="play">${ICONS.play}</span><span class="pick" aria-hidden="true"></span>${NEW.includes(s.id) && !visit ? '<span class="new-tag">New</span>' : ''}${progress}</div>
       <div class="meta">
         <span class="cat"><i>${cat.icon}</i>${cat.name}${s.ages ? `<em>${agesLabel(s.ages)}</em>` : ''}</span>
         <h3>${s.title}</h3>
         <p>${s.tagline || ''}</p>
-        ${s.topics?.length ? `<p class="topics">${s.topics.join(' · ')}</p>` : ''}
+        ${foot}
       </div>`;
     const cached = cachedThumb(s.id);
     if (cached) a.querySelector('.thumb-img').style.backgroundImage = `url(${cached})`;

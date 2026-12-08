@@ -4,6 +4,7 @@ import { Runner } from './core/engine.js';
 import { CATEGORY, ICONS } from './categories.js';
 import { FONT, MONO, rgba } from './core/util.js';
 import { buildShare, chapterBaseline } from './share.js';
+import { recordVisit } from './recent.js';
 
 const h = (tag, cls, html) => {
   const el = document.createElement(tag);
@@ -119,7 +120,10 @@ export class Player {
     this.buildStory();
     this.bind();
     if (this.story.length) this.goto(0, true);
-    else this.$('.story-card').remove();
+    else {
+      this.$('.story-card').remove();
+      if (!embed) recordVisit(def.id, 0, 0);
+    }
     if (start) this.openAt(start);
     // a short embed (a class page, a slide) shows the animation first; the story is one tap away
     if (embed && window.innerHeight < 560) this.$('.story-card')?.classList.add('min');
@@ -427,6 +431,7 @@ export class Player {
     const ch = this.story[i];
     this.chapter = i;
     this.chapterTime = 0;
+    if (!this.embed) recordVisit(this.def.id, i, this.story.length); // for "Continue where you left off"
     if (this.pausedForCheck && this.runner.paused) this.togglePlay();
     this.pausedForCheck = false;
     if (ch.check && !this.answers.has(i)) {
