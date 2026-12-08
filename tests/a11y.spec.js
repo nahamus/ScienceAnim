@@ -9,14 +9,24 @@ const scan = async (page) => {
 };
 
 const SCREENS = {
-  gallery: async (page) => {
+  'landing page': async (page) => {
     await page.goto('./#/');
-    await expect(page.locator('.card').first()).toBeVisible();
+    await expect(page.locator('.field-tile').first()).toBeVisible();
+  },
+  'search suggestions': async (page) => {
+    await page.goto('./#/');
+    await page.locator('.hero-search input').fill('light');
+    await expect(page.locator('.suggest [role=option]').first()).toBeVisible();
+    await page.locator('.hero-search input').press('ArrowDown');
+  },
+  'browse page': async (page) => {
+    await page.goto('./#/browse?f=physics');
+    await expect(page.locator('.grid .card').first()).toBeVisible();
   },
   'lesson builder': async (page) => {
-    await page.goto('./#/');
+    await page.goto('./#/browse');
     await page.getByRole('button', { name: 'Make a lesson' }).click();
-    await page.locator('.card[data-id="vision"]').click();
+    await page.locator('.grid .card[data-id="vision"]').click();
   },
   player: async (page) => {
     await page.goto('./#/sim/projectile');
@@ -41,8 +51,8 @@ test.describe('accessibility', () => {
   test('every simulation names its controls and its animation', async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop', 'the controls are the same on phones');
     test.setTimeout(600_000);
-    await page.goto('./#/');
-    const ids = await page.locator('.card').evaluateAll((cards) => cards.map((c) => c.dataset.id));
+    await page.goto('./#/browse');
+    const ids = await page.locator('.grid .card').evaluateAll((cards) => cards.map((c) => c.dataset.id));
     const problems = [];
     for (const id of ids) {
       await page.goto(`./#/sim/${id}`);

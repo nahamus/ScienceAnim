@@ -15,7 +15,9 @@ if (linkPage && !location.hash.startsWith('#/')) {
 
 const root = document.getElementById('app');
 let view = null;
-let galleryScroll = 0;
+// The gallery page last left (home or browse, with its filters) and how far down it was, so a simulation's
+// back button returns there.
+let lastGallery = { hash: '#/', y: 0 };
 
 let routeId = 0;
 
@@ -41,7 +43,8 @@ async function route() {
       entry = SIMS.find((s) => s.id === plan.ids[step]);
     }
   }
-  if (view instanceof Gallery) galleryScroll = window.scrollY;
+  const fromGallery = view instanceof Gallery;
+  if (fromGallery) lastGallery = { hash: view.hash, y: window.scrollY };
   view?.destroy();
   view = null;
   if (entry) {
@@ -73,7 +76,7 @@ async function route() {
     }
     const steps = lesson?.items;
     view = new Player(root, def, {
-      onBack: () => (location.hash = '#/'),
+      onBack: () => (location.hash = lastGallery.hash),
       prev: steps ? steps[lesson.step - 1] : SIMS[i - 1],
       next: steps ? steps[lesson.step + 1] : SIMS[i + 1],
       lesson,
@@ -82,10 +85,14 @@ async function route() {
     });
     (steps ? steps[lesson.step + 1] : SIMS[i + 1])?.load().catch(() => {}); // warm up the likely next stop
   } else {
-    document.title = 'ScienceAnim · Interactive science, beautifully animated';
+    document.title = 'ScienceAnim · Interactive science, beautifully animated'; // the browse page sets its own
     document.body.classList.remove('in-player');
-    view = new Gallery(root, SIMS);
-    requestAnimationFrame(() => window.scrollTo(0, galleryScroll));
+    const bm = hash.match(/^#\/browse(?:\?(.*))?$/);
+    const q = new URLSearchParams(bm?.[1] || '');
+    view = new Gallery(root, SIMS, bm ? { mode: 'browse', filter: q.get('f') || 'all', query: q.get('q') || '' } : {});
+    // back from a simulation: the same place on the page; arriving from the other gallery page: the top
+    const y = !fromGallery && view.hash === lastGallery.hash ? lastGallery.y : 0;
+    requestAnimationFrame(() => window.scrollTo(0, y));
   }
 }
 

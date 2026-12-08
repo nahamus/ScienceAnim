@@ -1,7 +1,7 @@
 // Opens every simulation, plays its story forwards and backwards, pokes every control and the
 // stage, and fails on any uncaught error, console error or (on phones) sideways page scroll.
 
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
 import { readSimMeta } from '../tools/sim-manifest.js';
@@ -38,11 +38,11 @@ test.describe('gallery', () => {
     // thumbnails render one after another, so the time needed grows with the number of simulations
     test.setTimeout(60_000 + SIMS.length * 1_500);
     const errors = await watchErrors(page);
-    await page.goto('./');
-    await expect(page.locator('.card')).toHaveCount(SIMS.length);
+    await page.goto('./#/browse');
+    await expect(page.locator('.grid .card')).toHaveCount(SIMS.length);
     await expect(page.locator('.pills button[data-f=all] small')).toHaveText(String(SIMS.length));
     // thumbnails render one at a time in the background
-    await expect(page.locator('.thumb-img.ready')).toHaveCount(SIMS.length, { timeout: Math.max(75_000, SIMS.length * 1_200) });
+    await expect(page.locator('.grid .thumb-img.ready')).toHaveCount(SIMS.length, { timeout: Math.max(75_000, SIMS.length * 1_200) });
     if (test.info().project.name === 'phone') {
       // the filter bar's pill row scrolls inside the screen; it must never widen the page
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -50,7 +50,7 @@ test.describe('gallery', () => {
     }
     for (const f of await page.locator('.pills button').all()) {
       await f.dispatchEvent('click'); // the pill row scrolls sideways on phones
-      await expect(page.locator('.card:not([hidden])')).toHaveCount(+(await f.locator('small').innerText()));
+      await expect(page.locator('.grid .card:not([hidden])')).toHaveCount(+(await f.locator('small').innerText()));
     }
     expect(errors).toEqual([]);
   });
@@ -64,8 +64,8 @@ test.describe('gallery', () => {
     await page.route('**/thumbs/index.json', (r) => r.fulfill({ json: { files: { [have.id]: 'have.png?v=1', [missing.id]: 'missing.jpg?v=1' } } }));
     await page.route('**/thumbs/have.png*', (r) => r.fulfill({ body: png, contentType: 'image/png' }));
     await page.route('**/thumbs/missing.jpg*', (r) => r.fulfill({ status: 404 }));
-    await page.goto('./');
-    const img = (id) => page.locator(`.card[data-id="${id}"] .thumb-img`);
+    await page.goto('./#/browse');
+    const img = (id) => page.locator(`.grid .card[data-id="${id}"] .thumb-img`);
     await img(have.id).scrollIntoViewIfNeeded(); // images load as their cards come near the screen
     await expect(img(have.id)).toHaveClass(/ready/);
     expect(await img(have.id).getAttribute('style')).toContain('thumbs/have.png');
@@ -83,14 +83,14 @@ test.describe('gallery', () => {
       asked.add(new URL(r.request().url()).pathname.split('/').pop().replace('.png', ''));
       return r.fulfill({ body: png, contentType: 'image/png' });
     });
-    await page.goto('./');
-    const first = await page.locator('.card').first().getAttribute('data-id');
-    const last = await page.locator('.card').last().getAttribute('data-id');
-    await expect(page.locator(`.card[data-id="${first}"] .thumb-img`)).toHaveClass(/ready/);
+    await page.goto('./#/browse');
+    // the first card is on screen; the grid's last one is far below
+    await expect(page.locator('.card').first().locator('.thumb-img')).toHaveClass(/ready/);
+    const last = await page.locator('.grid .card').last().getAttribute('data-id');
     expect(asked.size).toBeLessThan(SIMS.length / 2); // most of the library has not been downloaded
     expect(asked.has(last)).toBe(false);
-    await page.locator(`.card[data-id="${last}"]`).scrollIntoViewIfNeeded();
-    await expect(page.locator(`.card[data-id="${last}"] .thumb-img`)).toHaveClass(/ready/);
+    await page.locator(`.grid .card[data-id="${last}"]`).scrollIntoViewIfNeeded();
+    await expect(page.locator(`.grid .card[data-id="${last}"] .thumb-img`)).toHaveClass(/ready/);
   });
 
   test('every simulation has curriculum tags', () => {
@@ -104,8 +104,8 @@ test.describe('gallery', () => {
 
   test('filters by age range and finds topics', async ({ page }) => {
     await page.route((url) => !isLocal(url.href), (route) => route.abort());
-    await page.goto('./');
-    const shown = page.locator('.card:not([hidden])');
+    await page.goto('./#/browse');
+    const shown = page.locator('.grid .card:not([hidden])');
     for (const band of ['11-14', '14-16', '16+']) {
       await page.locator('.age select').selectOption(band);
       const want = SIMS.filter((s) => s.ages.includes(band)).length;
@@ -122,6 +122,137 @@ test.describe('gallery', () => {
     await page.locator('.search input').fill('algorithms');
     await expect(shown).toHaveCount(SIMS.filter((s) => s.topics.includes('Algorithms')).length);
     await expect(shown.first().locator('.topics')).toContainText('Algorithms');
+  });
+
+  test('the landing page shows a few picks and a door per field, not the whole library', async ({ page }) => {
+    // the lists live in the sim registry, which only Vite can load: read them from its source
+    const registry = readFileSync('src/js/sims/index.js', 'utf8');
+    const list = (name) => JSON.parse(registry.match(new RegExp(`export const ${name} = (\\[[^\\]]*\\])`))[1].replaceAll("'", '"'));
+    const startHere = list('START_HERE'), fresh = list('NEW');
+    const covers = [...registry.match(/export const FIELD_COVERS = \{([^}]*)\}/)[1].matchAll(/'([\w-]+)'/g)].map((m) => m[1]);
+    const ids = new Set(SIMS.map((s) => s.id));
+    for (const id of [...startHere, ...fresh, ...covers]) expect(ids.has(id), `${id} is a simulation`).toBe(true);
+    const fields = new Set(SIMS.map((s) => s.category));
+
+    await page.route((url) => !isLocal(url.href), (route) => route.abort());
+    await page.goto('./');
+    const shelf = (name) => page.locator('.shelf', { has: page.locator('h2', { hasText: name }) }).locator('.card');
+    await expect(shelf('Start here')).toHaveCount(startHere.length);
+    await expect(shelf('New')).toHaveCount(fresh.length);
+    await expect(page.locator('.grid')).toHaveCount(0);
+    await expect(page.locator('.card')).toHaveCount(startHere.length + fresh.length);
+    await expect(shelf('New').first().locator('.new-tag')).toHaveText('New');
+    await expect(shelf('Start here').first().locator('.new-tag')).toHaveCount(0);
+    await expect(page.locator('.field-tile')).toHaveCount(fields.size);
+
+    // a field tile opens the browse page filtered to that field
+    await page.locator('.field-tile[href$="f=physics"]').click();
+    await expect(page).toHaveURL(/#\/browse\?f=physics$/);
+    await expect(page.locator('.browse-title')).toHaveText('Physics');
+    await expect(page.locator('.grid .card:not([hidden])')).toHaveCount(SIMS.filter((s) => s.category === 'physics').length);
+
+    // the hero search opens the browse page with the results
+    await page.goto('./#/');
+    await page.locator('.hero-search input').fill('algorithms');
+    await page.locator('.hero-search input').press('Enter');
+    await expect(page).toHaveURL(/#\/browse\?q=algorithms$/);
+    await expect(page.locator('.grid .card:not([hidden])')).toHaveCount(SIMS.filter((s) => s.topics.includes('Algorithms')).length);
+
+    // "Make a lesson" opens the browse page with the lesson builder open
+    await page.goto('./#/');
+    await page.locator('[data-teach=lesson]').click();
+    await expect(page.locator('.lesson-tray')).toBeVisible();
+    await page.locator('[data-lt=close]').click();
+
+    // "Surprise me" opens some simulation (it's hidden on phones, so dispatch the click)
+    await page.goto('./#/');
+    await page.locator('[data-hero=random]').dispatchEvent('click');
+    await expect(page).toHaveURL(/#\/sim\/[\w-]+$/);
+    await page.locator('.player').waitFor();
+  });
+
+  test('the hero plays a live simulation only while it is on screen', async ({ page }) => {
+    const errors = await watchErrors(page);
+    await page.goto('./');
+    const stage = page.locator('.hero-stage');
+    await expect(stage).toHaveClass(/live/);
+    const title = await page.locator('.hs-title').innerText();
+    await page.locator('.hs-next').click();
+    await expect(page.locator('.hs-title')).not.toHaveText(title);
+    await expect(stage).toHaveClass(/live/);
+    // compare two snapshots of the canvas a moment apart
+    const moving = () =>
+      page.evaluate(() => new Promise((r) => {
+        const c = document.querySelector('.hs-live canvas');
+        const a = c.toDataURL();
+        setTimeout(() => r(a !== c.toDataURL()), 500);
+      }));
+    expect(await moving()).toBe(true);
+    await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+    await page.waitForTimeout(300);
+    expect(await moving(), 'still running while scrolled away').toBe(false);
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.waitForTimeout(300);
+    expect(await moving()).toBe(true);
+    await page.locator('.hs-title').click();
+    await expect(page).toHaveURL(/#\/sim\/[\w-]+/);
+    expect(errors).toEqual([]);
+  });
+
+  test('search suggests simulations as you type, from the keyboard too', async ({ page }) => {
+    await page.route((url) => !isLocal(url.href), (route) => route.abort());
+    await page.goto('./');
+    const input = page.locator('.hero-search input');
+    await page.locator('h1').click(); // focus the page, not a field
+    await page.keyboard.press('/');
+    await expect(input).toBeFocused();
+    await page.keyboard.type('orbit');
+    const options = page.locator('.suggest [role=option]');
+    await expect(input).toHaveAttribute('aria-expanded', 'true');
+    await expect(options.first()).toContainText('Orbits & Gravity'); // a title match ranks first
+    await expect(options.last()).toContainText('See all');
+    await page.keyboard.press('ArrowDown');
+    await expect(input).toHaveAttribute('aria-activedescendant', 'sg-0');
+    await expect(options.first()).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.suggest')).toBeHidden();
+    await expect(input).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.type('s'); // "orbits": the list comes back
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/#\/sim\/gravity/);
+
+    // a click (or tap) opens a suggestion too
+    await page.goto('./');
+    await page.locator('.hero-search input').fill('dna');
+    await page.locator('.suggest [role=option]').first().click();
+    await expect(page).toHaveURL(/#\/sim\/dna/);
+
+    // the browse page ranks its results the same way
+    await page.goto('./#/browse?q=orbit');
+    const first = await page.evaluate(() =>
+      [...document.querySelectorAll('.grid .card:not([hidden])')].sort((a, b) => +a.style.order - +b.style.order)[0].dataset.id);
+    expect(first).toBe('gravity');
+  });
+
+  test('the browse page keeps its field and search in the address, and a simulation returns to it', async ({ page }) => {
+    await page.route((url) => !isLocal(url.href), (route) => route.abort());
+    await page.goto('./#/browse');
+    await expect(page.locator('.browse-title')).toHaveText('All simulations');
+    await page.locator('.pills button[data-f=biology]').dispatchEvent('click');
+    await page.locator('.search input').fill('cell');
+    await expect(page).toHaveURL(/#\/browse\?f=biology&q=cell$/);
+    const shown = page.locator('.grid .card:not([hidden])');
+    const first = await shown.first().getAttribute('data-id');
+    await shown.first().dispatchEvent('click');
+    await expect(page).toHaveURL(new RegExp(`#/sim/${first}`));
+    await page.locator('[data-act=back]').click();
+    await expect(page).toHaveURL(/#\/browse\?f=biology&q=cell$/);
+    await expect(page.locator('.search input')).toHaveValue('cell');
+    await expect(page.locator('.pills button[data-f=biology]')).toHaveAttribute('aria-pressed', 'true');
+    // the brand goes home
+    await page.locator('.browse-top .brand').click();
+    await expect(page.locator('.field-tile').first()).toBeVisible();
   });
 
   test('unknown routes fall back to the gallery', async ({ page }) => {
