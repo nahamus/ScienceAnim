@@ -71,7 +71,7 @@ src/
       gl.js                fullscreen fragment-shader helper
       util.js              maths, colour maps, glow sprites, drawing helpers, spatial hash
     sims/
-      index.js             registers every sims/<field>/<name>.js (lazy-loaded) and sets display order and the home page shelves (START_HERE, NEW)
+      index.js             registers every sims/<field>/<name>.js (lazy-loaded) and sets display order and the landing page contents (START_HERE, NEW, FIELD_COVERS)
       physics/ ai/ astronomy/ chemistry/ biology/ math/ cs/ tech/ earth/
 tools/
   sim-manifest.js          Vite plugin: reads each sim's gallery metadata at build time

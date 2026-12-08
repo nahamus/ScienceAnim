@@ -61,10 +61,10 @@ test.describe('classroom', () => {
   test('a teacher builds a lesson in the gallery and steps through it', async ({ page, context }, info) => {
     desktopOnly(info);
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await page.goto('./#/');
+    await page.goto('./#/browse');
     await page.getByRole('button', { name: 'Make a lesson' }).click();
     for (const id of ['refraction', 'rainbows', 'vision']) await page.locator(`.grid .card[data-id="${id}"]`).click();
-    await expect(page).toHaveURL(/#\/$/); // picking doesn't open the cards
+    await expect(page).toHaveURL(/#\/browse$/); // picking doesn't open the cards
     await page.getByLabel('Lesson title').fill('Light & sight');
     // reorder: move "How We See" (3rd) earlier
     await page.getByRole('button', { name: 'Move How We See earlier' }).click();

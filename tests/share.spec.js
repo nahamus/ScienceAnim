@@ -69,7 +69,7 @@ test.describe('opening links', () => {
     await expect(page).toHaveURL(/\?ch=5$/);
     expect(await page.evaluate(() => history.length)).toBe(length);
     await page.goBack();
-    await expect(page.locator('.grid .card').first()).toBeVisible();
+    await expect(page.locator('.card').first()).toBeVisible();
   });
 
   test('a garbled link still opens the simulation', async ({ page }) => {

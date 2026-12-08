@@ -1,11 +1,12 @@
-// Home page: hero, category filters, search and simulation cards with real rendered thumbnails.
+// The landing page (hero, shelves, field tiles, teachers) and the browse page (every card, with filters), sharing
+// one set of simulation cards with real rendered thumbnails and live hover previews.
 
 import { Runner } from './core/engine.js';
 import { CATEGORIES, CATEGORY, ICONS } from './categories.js';
 import { drawGlow, rgba, TAU } from './core/util.js';
 import { lessonHash, MAX_STEPS } from './lesson.js';
 import { copyText } from './player.js';
-import { START_HERE, NEW } from './sims/index.js';
+import { START_HERE, NEW, FIELD_COVERS } from './sims/index.js';
 
 const THUMB_VERSION = 'v2';
 const thumbCache = new Map();
@@ -65,8 +66,8 @@ async function pumpThumbs() {
     } catch {
       /* storage full or blocked: keep the in-memory copy */
     }
-    // a sim can have two cards: one in a shelf, one in the grid
-    for (const img of g.el.querySelectorAll(`.card[data-id="${s.id}"] .thumb-img`)) {
+    // a sim can have several pictures: a shelf card, a grid card, a field tile
+    for (const img of g.el.querySelectorAll(`[data-id="${s.id}"] .thumb-img`)) {
       img.style.backgroundImage = `url(${url})`;
       img.classList.add('ready');
     }
@@ -107,16 +108,57 @@ const session = {
 };
 
 export class Gallery {
-  constructor(root, sims) {
+  /**
+   * Two pages share this class and its cards:
+   * - 'home' (#/): the landing page. Hero with search, a "Start here" shelf, one tile per field, a "New"
+   *   shelf and what teachers can do. About two dozen pictures instead of the whole library.
+   * - 'browse' (#/browse?f=physics&q=orbit): every card, with field pills, age, search and the lesson
+   *   builder. Field and search live in the address, so a field tile or a search lands on the right view
+   *   and the back button returns to it.
+   */
+  constructor(root, sims, { mode = 'home', filter = 'all', query = '' } = {}) {
     this.sims = sims;
-    this.filter = session.get('sa-filter') || 'all';
-    this.age = session.get('sa-age') || 'all';
-    if (this.age !== 'all' && !AGE_BANDS.some((b) => b.id === this.age)) this.age = 'all';
-    this.query = '';
+    this.mode = mode;
+    this.byId = new Map(sims.map((s) => [s.id, s]));
+    this.cards = []; // every simulation card on the page (shelves and grid)
+    this.hash = '#/';
     const el = (this.el = document.createElement('div'));
-    el.className = 'gallery';
-    const counts = Object.fromEntries(CATEGORIES.map((c) => [c.id, sims.filter((s) => s.category === c.id).length]));
-    el.innerHTML = `
+    el.className = `gallery mode-${mode}`;
+    el.innerHTML = `${mode === 'browse' ? this.browseHtml() : this.homeHtml()}
+      <footer class="foot">
+        <span>Built with plain JavaScript, Canvas and WebGL. Every frame is computed live.</span>
+        <span>Tip: in a simulation, press <kbd>Space</kbd> to pause, <kbd>←</kbd>/<kbd>→</kbd> to change chapters, <kbd>H</kbd> to hide the interface.</span>
+      </footer>`;
+    root.appendChild(el);
+    if (mode === 'browse') this.initBrowse(filter, query);
+    else this.initHome();
+    this.queueThumbs();
+  }
+
+  fields() {
+    return CATEGORIES.map((c) => ({ ...c, count: this.sims.filter((s) => s.category === c.id).length })).filter((c) => c.count);
+  }
+
+  // ------------------------------------------------------------------ home
+  homeHtml() {
+    const n = this.sims.length;
+    const fields = this.fields();
+    const tile = (c) => `
+      <a class="field-tile" href="#/browse?f=${c.id}" data-id="${FIELD_COVERS[c.id] || ''}" style="--c:${c.color}">
+        <div class="thumb"><div class="thumb-img"></div></div>
+        <div class="ft-body">
+          <span class="ft-name"><i>${c.icon}</i>${c.name}</span>
+          <span class="ft-count">${c.count} simulations</span>
+          <span class="ft-about">${c.about || ''}</span>
+        </div>
+      </a>`;
+    const teach = [
+      [ICONS.book, 'Lessons', 'Pick simulations in the order you’ll teach them and share one link.'],
+      [ICONS.print, 'Printable worksheets', 'The story, prediction questions and an answer key, from any simulation.'],
+      [ICONS.code, 'Embeds', 'Put a simulation in a slide deck, class page or learning platform.'],
+      [ICONS.offline, 'Works offline', 'After one visit the whole library works without a connection.'],
+    ];
+    return `
       <section class="hero">
         <canvas class="hero-bg"></canvas>
         <div class="hero-inner">
@@ -125,16 +167,87 @@ export class Gallery {
           <p>Cinematic, interactive simulations of the ideas behind science — from quantum particles to black holes,
           evolution to neural networks. Each one tells a short guided story, then lets you take the controls.</p>
           <div class="hero-cta">
-            <button class="btn primary" data-hero="explore">Start exploring</button>
+            <form class="hero-search" role="search">
+              <label class="search">${ICONS.search}<input type="search" name="q" placeholder="Search ${n} simulations…" aria-label="Search simulations"></label>
+            </form>
             <button class="btn" data-hero="random" title="Open a random simulation">Surprise me</button>
           </div>
           <div class="hero-meta">
-            <span><b>${sims.length}</b> simulations</span>
-            <span><b>${CATEGORIES.filter((c) => counts[c.id]).length}</b> fields of STEM</span>
+            <span><b>${n}</b> simulations</span>
+            <span><b>${fields.length}</b> fields of STEM</span>
             <span><b>100%</b> real-time, in your browser</span>
           </div>
         </div>
       </section>
+      <div class="home-body">
+        <div data-slot="start"></div>
+        <section class="home-sec" aria-labelledby="fields-h">
+          <header class="sec-head"><h2 id="fields-h">Explore by field</h2><a class="more" href="#/browse">Browse all ${n} ${ICONS.next}</a></header>
+          <div class="field-grid">${fields.map(tile).join('')}</div>
+        </section>
+        <div data-slot="new"></div>
+        <section class="teach" aria-labelledby="teach-h">
+          <div class="teach-intro">
+            <h2 id="teach-h">For teachers</h2>
+            <p>Every simulation is ready for class, tagged by age and topic, with nothing to install or sign up for.</p>
+            <a class="btn primary" href="#/browse" data-teach="lesson">${ICONS.book}<span>Make a lesson</span></a>
+          </div>
+          <ul class="teach-list">
+            ${teach.map(([icon, title, text]) => `<li><i>${icon}</i><b>${title}</b><span>${text}</span></li>`).join('')}
+          </ul>
+        </section>
+      </div>`;
+  }
+
+  initHome() {
+    const el = this.el;
+    el.querySelector('[data-slot=start]').replaceWith(this.shelf('Start here', 'A favourite from six different fields', START_HERE));
+    el.querySelector('[data-slot=new]').replaceWith(this.shelf('New', 'The latest simulations', NEW));
+    el.querySelector('.hero-search').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const q = e.currentTarget.q.value.trim();
+      location.hash = q ? `#/browse?q=${encodeURIComponent(q)}` : '#/browse';
+    });
+    el.querySelector('[data-hero=random]').addEventListener('click', () => {
+      location.hash = `#/sim/${this.sims[Math.floor(Math.random() * this.sims.length)].id}`;
+    });
+    // "Make a lesson" opens the browse page with the lesson builder already open
+    el.querySelector('[data-teach=lesson]').addEventListener('click', () => session.set('sa-picking', '1'));
+    for (const t of el.querySelectorAll('.field-tile')) {
+      const cached = t.dataset.id && cachedThumb(t.dataset.id);
+      if (cached) t.querySelector('.thumb-img').style.backgroundImage = `url(${cached})`;
+    }
+    this.hero = new HeroField(el.querySelector('.hero-bg'));
+  }
+
+  /** A titled row of cards that scrolls sideways. */
+  shelf(title, sub, ids) {
+    const sec = document.createElement('section');
+    sec.className = 'shelf home-sec';
+    sec.setAttribute('aria-label', title);
+    sec.innerHTML = `<header class="sec-head"><h2>${title}</h2><p>${sub}</p></header><div class="shelf-row"></div>`;
+    const row = sec.querySelector('.shelf-row');
+    ids
+      .map((id) => this.byId.get(id))
+      .filter(Boolean)
+      .forEach((s, i) => {
+        const c = this.card(s);
+        c.style.setProperty('--i', i);
+        row.appendChild(c);
+        this.cards.push(c);
+      });
+    return sec;
+  }
+
+  // ------------------------------------------------------------------ browse
+  browseHtml() {
+    const fields = this.fields();
+    return `
+      <header class="browse-top">
+        <a class="brand" href="#/" title="Home"><span class="logo"></span>ScienceAnim</a>
+        <h1 class="browse-title"></h1>
+        <p class="browse-sub"></p>
+      </header>
       <section class="browse">
         <div class="filters">
           <!-- tools come first: on phones they are the sticky row and the pills scroll away below them -->
@@ -149,14 +262,10 @@ export class Gallery {
             <button class="btn lesson-toggle" aria-pressed="false" aria-label="Make a lesson" title="Pick simulations to teach in order, then share one link">${ICONS.book}<span>Make a lesson</span></button>
           </div>
           <div class="pills">
-            <button data-f="all">All <small>${sims.length}</small></button>
-            ${CATEGORIES.filter((c) => counts[c.id])
-              .map((c) => `<button data-f="${c.id}" style="--c:${c.color}"><i>${c.icon}</i>${c.name} <small>${counts[c.id]}</small></button>`)
-              .join('')}
+            <button data-f="all">All <small>${this.sims.length}</small></button>
+            ${fields.map((c) => `<button data-f="${c.id}" style="--c:${c.color}"><i>${c.icon}</i>${c.name} <small>${c.count}</small></button>`).join('')}
           </div>
         </div>
-        <div class="shelves"></div>
-        <h2 class="grid-head">All simulations</h2>
         <div class="grid"></div>
         <p class="empty" hidden>No simulations match those filters.</p>
       </section>
@@ -172,31 +281,25 @@ export class Gallery {
           <button class="btn" data-lt="copy">${ICONS.link}<span>Copy lesson link</span></button>
           <a class="btn primary" data-lt="start">Start lesson ${ICONS.next}</a>
         </div>
-      </div>
-      <footer class="foot">
-        <span>Built with plain JavaScript, Canvas and WebGL. Every frame is computed live.</span>
-        <span>Tip: in a simulation, press <kbd>Space</kbd> to pause, <kbd>←</kbd>/<kbd>→</kbd> to change chapters, <kbd>H</kbd> to hide the interface.</span>
-      </footer>`;
-    root.appendChild(el);
+      </div>`;
+  }
+
+  initBrowse(filter, query) {
+    const el = this.el;
+    this.filter = CATEGORY[filter] ? filter : 'all';
+    this.rawQuery = query;
+    this.query = query.trim().toLowerCase();
+    this.age = session.get('sa-age') || 'all';
+    if (this.age !== 'all' && !AGE_BANDS.some((b) => b.id === this.age)) this.age = 'all';
 
     this.grid = el.querySelector('.grid');
-    this.cards = sims.map((s) => this.card(s));
-    this.cards.forEach((c) => this.grid.appendChild(c));
-    this.shelves = el.querySelector('.shelves');
-    this.shelfCards = this.buildShelves();
-
-    el.querySelector('[data-hero=explore]').addEventListener('click', () => {
-      const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-      el.querySelector('.browse').scrollIntoView({ behavior: smooth ? 'smooth' : 'auto' });
-    });
-    el.querySelector('[data-hero=random]').addEventListener('click', () => {
-      location.hash = `#/sim/${sims[Math.floor(Math.random() * sims.length)].id}`;
-    });
+    this.gridCards = this.sims.map((s) => this.card(s));
+    this.gridCards.forEach((c) => this.grid.appendChild(c));
+    this.cards.push(...this.gridCards);
 
     el.querySelectorAll('.pills button').forEach((b) =>
       b.addEventListener('click', () => {
         this.filter = b.dataset.f;
-        session.set('sa-filter', this.filter);
         this.apply();
       }),
     );
@@ -207,41 +310,15 @@ export class Gallery {
       session.set('sa-age', this.age);
       this.apply();
     });
-    el.querySelector('.search input').addEventListener('input', (e) => {
-      this.query = e.target.value.trim().toLowerCase();
+    const search = el.querySelector('.search input');
+    search.value = query;
+    search.addEventListener('input', () => {
+      this.rawQuery = search.value;
+      this.query = search.value.trim().toLowerCase();
       this.apply();
     });
     this.apply();
     this.initLesson();
-    this.hero = new HeroField(el.querySelector('.hero-bg'));
-    this.queueThumbs();
-  }
-
-  /** "Start here" and "New" rows above the grid. Their cards repeat grid cards, so they're kept apart from this.cards. */
-  buildShelves() {
-    const byId = new Map(this.sims.map((s) => [s.id, s]));
-    const shelves = [
-      { title: 'Start here', sub: 'A favourite from six different fields', ids: START_HERE },
-      { title: 'New', sub: 'The latest simulations', ids: NEW },
-    ];
-    const cards = [];
-    for (const shelf of shelves) {
-      const sims = shelf.ids.map((id) => byId.get(id)).filter(Boolean);
-      if (!sims.length) continue;
-      const sec = document.createElement('section');
-      sec.className = 'shelf';
-      sec.setAttribute('aria-label', shelf.title);
-      sec.innerHTML = `<header><h2>${shelf.title}</h2><p>${shelf.sub}</p></header><div class="shelf-row"></div>`;
-      const row = sec.querySelector('.shelf-row');
-      sims.forEach((s, i) => {
-        const c = this.card(s);
-        c.style.setProperty('--i', i);
-        row.appendChild(c);
-        cards.push(c);
-      });
-      this.shelves.appendChild(sec);
-    }
-    return cards;
   }
 
   card(s) {
@@ -333,7 +410,6 @@ export class Gallery {
     t.setAttribute('aria-pressed', String(on));
     t.classList.toggle('on', on);
     this.renderLesson();
-    this.syncShelves();
   }
 
   togglePick(id) {
@@ -405,6 +481,7 @@ export class Gallery {
     }
   }
 
+  /** Browse page: show the cards that match, and keep the title and the address in step. */
   apply() {
     const forAge = (s) => this.age === 'all' || !!s.ages?.includes(this.age);
     // pill counts follow the age filter, so each pill says how many it will show
@@ -415,7 +492,7 @@ export class Gallery {
       b.querySelector('small').textContent = n;
     });
     let shown = 0;
-    this.cards.forEach((c, i) => {
+    this.gridCards.forEach((c, i) => {
       const s = this.sims[i];
       const hay = [s.title, s.tagline, s.blurb, CATEGORY[s.category].name, ...(s.keywords || []), ...(s.topics || [])].join(' ').toLowerCase();
       const ok = (this.filter === 'all' || s.category === this.filter) && forAge(s) && (!this.query || hay.includes(this.query));
@@ -423,14 +500,20 @@ export class Gallery {
       if (ok) c.style.setProperty('--i', shown++);
     });
     this.el.querySelector('.empty').hidden = shown > 0;
-    this.syncShelves();
-  }
 
-  /** Shelves show only on the unfiltered home page: a filter, search or lesson picking works on the grid alone. */
-  syncShelves() {
-    const home = this.filter === 'all' && this.age === 'all' && !this.query && !this.picking;
-    this.shelves.hidden = !home;
-    this.el.querySelector('.grid-head').hidden = !home;
+    const field = CATEGORY[this.filter];
+    this.el.querySelector('.browse-title').textContent = field ? field.name : 'All simulations';
+    this.el.querySelector('.browse-sub').textContent =
+      `${shown} simulation${shown === 1 ? '' : 's'}` + (this.query ? ` matching “${this.rawQuery.trim()}”` : field?.about ? ` · ${field.about}` : '');
+    this.el.style.setProperty('--c', field?.color || 'var(--accent)');
+    document.title = `${field ? field.name : 'All simulations'} · ScienceAnim`;
+
+    // the address describes the view without adding history entries for every pill or keystroke
+    const p = new URLSearchParams();
+    if (this.filter !== 'all') p.set('f', this.filter);
+    if (this.rawQuery.trim()) p.set('q', this.rawQuery.trim());
+    this.hash = `#/browse${String(p) ? `?${p}` : ''}`;
+    if (location.hash !== this.hash) history.replaceState(null, '', this.hash);
   }
 
   async queueThumbs() {
@@ -444,18 +527,18 @@ export class Gallery {
         setTimeout(pumpThumbs, 150);
       }
     };
+    // anything with a picture: cards and field tiles. One sim can have several (a shelf card, a grid card).
+    const holders = [...this.el.querySelectorAll('.card, .field-tile')].filter((h) => this.byId.has(h.dataset.id));
     const prebuiltFor = (s) => files?.[s.id];
-    const byId = new Map(this.sims.map((s) => [s.id, s]));
-    const allCards = [...this.shelfCards, ...this.cards];
     const fetched = new Set();
     const fetchThumb = (s) => {
       if (fetched.has(s.id)) return;
       fetched.add(s.id);
       const img = new Image();
       img.onload = () => {
-        for (const c of allCards) {
-          if (c.dataset.id !== s.id) continue;
-          const el = c.querySelector('.thumb-img');
+        for (const h of holders) {
+          if (h.dataset.id !== s.id) continue;
+          const el = h.querySelector('.thumb-img');
           el.style.backgroundImage = `url(${img.src})`;
           el.classList.add('ready');
         }
@@ -476,29 +559,32 @@ export class Gallery {
           for (const e of entries) {
             if (!e.isIntersecting) continue;
             this.thumbObserver.unobserve(e.target);
-            fetchThumb(byId.get(e.target.dataset.id));
+            fetchThumb(this.byId.get(e.target.dataset.id));
           }
         },
         { rootMargin: '800px 0px' },
       );
     }
-    for (const c of allCards) {
-      const s = byId.get(c.dataset.id);
+    for (const h of holders) {
+      const s = this.byId.get(h.dataset.id);
       if (!prebuiltFor(s)) continue;
-      if (lazy) this.thumbObserver.observe(c);
+      if (lazy) this.thumbObserver.observe(h);
       else fetchThumb(s);
     }
-    const shelved = new Set(this.shelfCards.map((c) => c.dataset.id));
-    const priority = (s) => (shelved.has(s.id) && !this.shelves.hidden ? 2 : 0) + (this.cards[this.sims.indexOf(s)].hidden ? 0 : 1);
-    // shelves, then cards in the current filter, so what's on screen fills in before the rest
-    thumbQueue = this.sims.filter((s) => !prebuiltFor(s) && !cachedThumb(s.id)).sort((a, b) => priority(b) - priority(a));
+    // the rest render here, in page order with visible ones first, so what's on screen fills in first
+    const order = [];
+    for (const h of [...holders.filter((h) => !h.hidden), ...holders.filter((h) => h.hidden)]) {
+      const s = this.byId.get(h.dataset.id);
+      if (!order.includes(s) && !prebuiltFor(s) && !cachedThumb(s.id)) order.push(s);
+    }
+    thumbQueue = order;
     startPump();
   }
 
   destroy() {
     if (activeGallery === this) activeGallery = null;
     this.thumbObserver?.disconnect();
-    this.hero.destroy();
+    this.hero?.destroy();
     this.cards.forEach((c) => this.stopPreview(c));
     this.el.remove();
   }

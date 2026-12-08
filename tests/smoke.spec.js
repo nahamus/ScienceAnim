@@ -38,7 +38,7 @@ test.describe('gallery', () => {
     // thumbnails render one after another, so the time needed grows with the number of simulations
     test.setTimeout(60_000 + SIMS.length * 1_500);
     const errors = await watchErrors(page);
-    await page.goto('./');
+    await page.goto('./#/browse');
     await expect(page.locator('.grid .card')).toHaveCount(SIMS.length);
     await expect(page.locator('.pills button[data-f=all] small')).toHaveText(String(SIMS.length));
     // thumbnails render one at a time in the background
@@ -64,7 +64,7 @@ test.describe('gallery', () => {
     await page.route('**/thumbs/index.json', (r) => r.fulfill({ json: { files: { [have.id]: 'have.png?v=1', [missing.id]: 'missing.jpg?v=1' } } }));
     await page.route('**/thumbs/have.png*', (r) => r.fulfill({ body: png, contentType: 'image/png' }));
     await page.route('**/thumbs/missing.jpg*', (r) => r.fulfill({ status: 404 }));
-    await page.goto('./');
+    await page.goto('./#/browse');
     const img = (id) => page.locator(`.grid .card[data-id="${id}"] .thumb-img`);
     await img(have.id).scrollIntoViewIfNeeded(); // images load as their cards come near the screen
     await expect(img(have.id)).toHaveClass(/ready/);
@@ -83,8 +83,8 @@ test.describe('gallery', () => {
       asked.add(new URL(r.request().url()).pathname.split('/').pop().replace('.png', ''));
       return r.fulfill({ body: png, contentType: 'image/png' });
     });
-    await page.goto('./');
-    // the first card on the page (in the "Start here" shelf) is on screen; the grid's last one is far below
+    await page.goto('./#/browse');
+    // the first card is on screen; the grid's last one is far below
     await expect(page.locator('.card').first().locator('.thumb-img')).toHaveClass(/ready/);
     const last = await page.locator('.grid .card').last().getAttribute('data-id');
     expect(asked.size).toBeLessThan(SIMS.length / 2); // most of the library has not been downloaded
@@ -104,7 +104,7 @@ test.describe('gallery', () => {
 
   test('filters by age range and finds topics', async ({ page }) => {
     await page.route((url) => !isLocal(url.href), (route) => route.abort());
-    await page.goto('./');
+    await page.goto('./#/browse');
     const shown = page.locator('.grid .card:not([hidden])');
     for (const band of ['11-14', '14-16', '16+']) {
       await page.locator('.age select').selectOption(band);
@@ -124,41 +124,76 @@ test.describe('gallery', () => {
     await expect(shown.first().locator('.topics')).toContainText('Algorithms');
   });
 
-  test('shelves lead the unfiltered home page and step aside for filters and search', async ({ page }) => {
+  test('the landing page shows a few picks and a door per field, not the whole library', async ({ page }) => {
     // the lists live in the sim registry, which only Vite can load: read them from its source
     const registry = readFileSync('src/js/sims/index.js', 'utf8');
     const list = (name) => JSON.parse(registry.match(new RegExp(`export const ${name} = (\\[[^\\]]*\\])`))[1].replaceAll("'", '"'));
     const startHere = list('START_HERE'), fresh = list('NEW');
+    const covers = [...registry.match(/export const FIELD_COVERS = \{([^}]*)\}/)[1].matchAll(/'([\w-]+)'/g)].map((m) => m[1]);
     const ids = new Set(SIMS.map((s) => s.id));
-    for (const id of [...startHere, ...fresh]) expect(ids.has(id), `${id} is a simulation`).toBe(true);
+    for (const id of [...startHere, ...fresh, ...covers]) expect(ids.has(id), `${id} is a simulation`).toBe(true);
+    const fields = new Set(SIMS.map((s) => s.category));
 
     await page.route((url) => !isLocal(url.href), (route) => route.abort());
     await page.goto('./');
     const shelf = (name) => page.locator('.shelf', { has: page.locator('h2', { hasText: name }) }).locator('.card');
     await expect(shelf('Start here')).toHaveCount(startHere.length);
     await expect(shelf('New')).toHaveCount(fresh.length);
-    await expect(page.locator(`.grid .card[data-id="${fresh[0]}"] .new-tag`)).toHaveText('New');
-    await expect(page.locator(`.grid .card[data-id="${startHere[0]}"] .new-tag`)).toHaveCount(0);
+    await expect(page.locator('.grid')).toHaveCount(0);
+    await expect(page.locator('.card')).toHaveCount(startHere.length + fresh.length);
+    await expect(shelf('New').first().locator('.new-tag')).toHaveText('New');
+    await expect(shelf('Start here').first().locator('.new-tag')).toHaveCount(0);
+    await expect(page.locator('.field-tile')).toHaveCount(fields.size);
 
-    const shelves = page.locator('.shelves');
-    await page.locator('.pills button[data-f=physics]').dispatchEvent('click');
-    await expect(shelves).toBeHidden();
-    await page.locator('.pills button[data-f=all]').dispatchEvent('click');
-    await expect(shelves).toBeVisible();
-    await page.locator('.search input').fill('orbit');
-    await expect(shelves).toBeHidden();
-    await page.locator('.search input').fill('');
-    await expect(shelves).toBeVisible();
+    // a field tile opens the browse page filtered to that field
+    await page.locator('.field-tile[href$="f=physics"]').click();
+    await expect(page).toHaveURL(/#\/browse\?f=physics$/);
+    await expect(page.locator('.browse-title')).toHaveText('Physics');
+    await expect(page.locator('.grid .card:not([hidden])')).toHaveCount(SIMS.filter((s) => s.category === 'physics').length);
 
-    // "Surprise me" opens some simulation
-    await page.getByRole('button', { name: 'Surprise me' }).click();
+    // the hero search opens the browse page with the results
+    await page.goto('./#/');
+    await page.locator('.hero-search input').fill('algorithms');
+    await page.locator('.hero-search input').press('Enter');
+    await expect(page).toHaveURL(/#\/browse\?q=algorithms$/);
+    await expect(page.locator('.grid .card:not([hidden])')).toHaveCount(SIMS.filter((s) => s.topics.includes('Algorithms')).length);
+
+    // "Make a lesson" opens the browse page with the lesson builder open
+    await page.goto('./#/');
+    await page.locator('[data-teach=lesson]').click();
+    await expect(page.locator('.lesson-tray')).toBeVisible();
+    await page.locator('[data-lt=close]').click();
+
+    // "Surprise me" opens some simulation (it's hidden on phones, so dispatch the click)
+    await page.goto('./#/');
+    await page.locator('[data-hero=random]').dispatchEvent('click');
     await expect(page).toHaveURL(/#\/sim\/[\w-]+$/);
     await page.locator('.player').waitFor();
   });
 
+  test('the browse page keeps its field and search in the address, and a simulation returns to it', async ({ page }) => {
+    await page.route((url) => !isLocal(url.href), (route) => route.abort());
+    await page.goto('./#/browse');
+    await expect(page.locator('.browse-title')).toHaveText('All simulations');
+    await page.locator('.pills button[data-f=biology]').dispatchEvent('click');
+    await page.locator('.search input').fill('cell');
+    await expect(page).toHaveURL(/#\/browse\?f=biology&q=cell$/);
+    const shown = page.locator('.grid .card:not([hidden])');
+    const first = await shown.first().getAttribute('data-id');
+    await shown.first().dispatchEvent('click');
+    await expect(page).toHaveURL(new RegExp(`#/sim/${first}`));
+    await page.locator('[data-act=back]').click();
+    await expect(page).toHaveURL(/#\/browse\?f=biology&q=cell$/);
+    await expect(page.locator('.search input')).toHaveValue('cell');
+    await expect(page.locator('.pills button[data-f=biology]')).toHaveAttribute('aria-pressed', 'true');
+    // the brand goes home
+    await page.locator('.browse-top .brand').click();
+    await expect(page.locator('.field-tile').first()).toBeVisible();
+  });
+
   test('unknown routes fall back to the gallery', async ({ page }) => {
     await page.goto('./#/sim/does-not-exist');
-    await expect(page.locator('.grid .card').first()).toBeVisible();
+    await expect(page.locator('.card').first()).toBeVisible();
   });
 });
 

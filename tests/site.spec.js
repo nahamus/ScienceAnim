@@ -19,7 +19,7 @@ test.describe('link pages and offline', () => {
     // the gallery and other sims work as usual from here
     await page.locator('[data-act=back]').click();
     await expect(page).toHaveURL(/:\d+\/#\/$/);
-    await expect(page.locator('.grid .card').first()).toBeVisible();
+    await expect(page.locator('.card').first()).toBeVisible();
   });
 
   test('the fallback preview image is published', async ({ request }, info) => {

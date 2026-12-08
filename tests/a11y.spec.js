@@ -9,12 +9,16 @@ const scan = async (page) => {
 };
 
 const SCREENS = {
-  gallery: async (page) => {
+  'landing page': async (page) => {
     await page.goto('./#/');
+    await expect(page.locator('.field-tile').first()).toBeVisible();
+  },
+  'browse page': async (page) => {
+    await page.goto('./#/browse?f=physics');
     await expect(page.locator('.grid .card').first()).toBeVisible();
   },
   'lesson builder': async (page) => {
-    await page.goto('./#/');
+    await page.goto('./#/browse');
     await page.getByRole('button', { name: 'Make a lesson' }).click();
     await page.locator('.grid .card[data-id="vision"]').click();
   },
@@ -41,7 +45,7 @@ test.describe('accessibility', () => {
   test('every simulation names its controls and its animation', async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop', 'the controls are the same on phones');
     test.setTimeout(600_000);
-    await page.goto('./#/');
+    await page.goto('./#/browse');
     const ids = await page.locator('.grid .card').evaluateAll((cards) => cards.map((c) => c.dataset.id));
     const problems = [];
     for (const id of ids) {

@@ -110,13 +110,61 @@ kbd { font-family: var(--mono); font-size: 0.85em; padding: 1px 6px; border: 1px
 .search input { flex: 1; background: none; border: 0; outline: 0; color: var(--ink); font: inherit; font-size: 14px; min-width: 0; }
 .search:focus-within { border-color: var(--line2); }
 
-/* home page shelves ("Start here", "New"): one row each that scrolls sideways */
-.shelves[hidden], .grid-head[hidden] { display: none; }
-.shelf { margin-bottom: 34px; }
-.shelf header { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
-.shelf h2, .grid-head { font-family: var(--display); font-weight: 600; font-size: 22px; letter-spacing: -0.015em; margin: 0; }
-.shelf header p { margin: 0; font-size: 13.5px; color: var(--ink3); }
-.grid-head { margin-bottom: 14px; }
+/* ------------------------------------------------------------ landing page */
+.hero-search { flex: 0 1 420px; min-width: 0; }
+.hero-search .search { height: 42px; border-radius: 12px; background: rgba(10, 13, 26, 0.7); backdrop-filter: blur(6px); border-color: var(--line2); }
+.hero-search .search input { font-size: 15px; }
+.home-body { padding: 34px clamp(16px, 5vw, 72px) 48px; }
+.home-sec { margin-bottom: 56px; }
+.sec-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.sec-head h2 { font-family: var(--display); font-weight: 600; font-size: 24px; letter-spacing: -0.015em; margin: 0; }
+.sec-head p { margin: 0; font-size: 14px; color: var(--ink3); }
+.sec-head .more { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600; color: var(--accent); text-decoration: none; }
+.sec-head .more svg { width: 15px; height: 15px; }
+.sec-head .more:hover { text-decoration: underline; }
+
+/* one tile per field: its signature picture with the name over it */
+.field-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
+.field-tile {
+  position: relative; display: block; aspect-ratio: 4 / 3; border-radius: 16px; overflow: hidden; text-decoration: none; color: var(--ink);
+  border: 1px solid var(--line); transition: transform 0.35s cubic-bezier(.2,.8,.2,1), border-color 0.3s, box-shadow 0.35s;
+}
+.field-tile .thumb { position: absolute; inset: 0; aspect-ratio: auto; }
+.field-tile .thumb::after { background: linear-gradient(180deg, transparent 30%, rgba(5, 7, 15, 0.92)); }
+.field-tile:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--c) 55%, transparent); box-shadow: 0 20px 50px -24px color-mix(in srgb, var(--c) 70%, transparent); }
+.field-tile:hover .thumb-img { transform: scale(1.05); }
+.ft-body { position: absolute; inset: auto 0 0 0; z-index: 1; display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; }
+.ft-name { display: flex; align-items: center; gap: 8px; font-family: var(--display); font-weight: 600; font-size: 17px; }
+.ft-name i { width: 17px; height: 17px; color: var(--c); flex: none; }
+.ft-count { font-size: 12.5px; color: var(--ink2); }
+.ft-about { font-size: 12.5px; color: var(--ink3); max-height: 0; opacity: 0; overflow: hidden; transition: max-height 0.3s, opacity 0.3s; }
+.field-tile:hover .ft-about, .field-tile:focus-visible .ft-about { max-height: 3em; opacity: 1; }
+@media (max-width: 1100px) { .field-grid { grid-template-columns: repeat(4, 1fr); } }
+@media (max-width: 800px) { .field-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; } }
+
+/* what teachers get, in one band */
+.teach {
+  display: grid; grid-template-columns: minmax(240px, 1fr) 2fr; gap: 28px 48px; padding: 32px clamp(20px, 3vw, 40px); border-radius: 20px;
+  border: 1px solid var(--line); background: radial-gradient(600px 300px at 0% 0%, var(--accent-soft), transparent 70%), rgba(255, 255, 255, 0.02);
+}
+.teach h2 { font-family: var(--display); font-weight: 600; font-size: 24px; letter-spacing: -0.015em; margin: 0 0 10px; }
+.teach-intro p { margin: 0 0 20px; font-size: 14.5px; line-height: 1.55; color: var(--ink2); }
+.teach-intro .btn { height: 40px; padding: 0 16px; gap: 8px; text-decoration: none; }
+.teach-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 22px 32px; }
+.teach-list li { display: grid; grid-template-columns: 34px 1fr; column-gap: 12px; font-size: 13.5px; line-height: 1.5; color: var(--ink2); }
+.teach-list i { grid-row: span 2; width: 34px; height: 34px; padding: 8px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); }
+.teach-list b { color: var(--ink); font-size: 14.5px; }
+@media (max-width: 800px) { .teach, .teach-list { grid-template-columns: 1fr; } }
+
+/* ------------------------------------------------------------ browse page */
+.browse-top { --c: var(--accent); padding: 26px clamp(16px, 5vw, 72px) 0; }
+.browse-top .brand { width: fit-content; margin-bottom: 26px; text-decoration: none; }
+.browse-top .brand:hover { color: var(--ink); }
+.browse-title { font-family: var(--display); font-weight: 600; font-size: clamp(30px, 4vw, 44px); letter-spacing: -0.025em; margin: 0 0 6px; }
+.browse-sub { margin: 0; font-size: 14.5px; color: var(--ink3); }
+.mode-browse .browse { padding-top: 14px; }
+
+/* shelves ("Start here", "New"): one row each that scrolls sideways */
 .shelf-row {
   display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 3 * 18px) / 4); gap: 18px;
   overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: thin; scrollbar-color: var(--line2) transparent;
@@ -287,8 +335,6 @@ input[type='range']:hover::-webkit-slider-thumb { box-shadow: 0 0 0 7px var(--ac
   .icon-btn { width: 34px; height: 34px; padding: 9px; }
 }
 @media (max-width: 600px) {
-  /* no wrap: a wrapping column sizes its width to the longest row (all the pills in one line),
-     which pushed the pill row and the search box far past the edge of the screen */
   /* only the tools stick, in one row (age, search, lesson); the field pills scroll away under them */
   .filters { display: contents; }
   .filters::after { display: none; }
@@ -302,6 +348,13 @@ input[type='range']:hover::-webkit-slider-thumb { box-shadow: 0 0 0 7px var(--ac
   .hero p { font-size: 15.5px; margin-bottom: 20px; }
   .hero-meta { display: none; }
   .hero-cta { margin-bottom: 0; }
+  .hero-search { flex: 1 1 100%; }
+  .hero-cta [data-hero=random] { display: none; } /* one clear action on a small screen: search */
+  .home-body { padding-top: 26px; }
+  .home-sec { margin-bottom: 40px; }
+  .ft-body { padding: 10px 12px; }
+  .ft-name { font-size: 15px; }
+  .browse-top .brand { margin-bottom: 18px; }
   /* about one and a half cards, so the row clearly scrolls; it bleeds to the screen edges like the pills */
   .shelf-row {
     grid-auto-columns: 78%; scrollbar-width: none; scroll-padding: 0 clamp(16px, 5vw, 72px);

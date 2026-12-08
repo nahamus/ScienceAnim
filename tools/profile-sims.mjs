@@ -57,7 +57,7 @@ const page = await ctx.newPage();
 await page.route((url) => !url.href.startsWith(base), (r) => r.abort());
 const cdp = await ctx.newCDPSession(page);
 
-await page.goto(base);
+await page.goto(`${base}#/browse`);
 await page.locator('.grid .card').first().waitFor();
 let ids = await page.$$eval('.grid .card', (cs) => cs.map((c) => c.dataset.id));
 if (ONLY) ids = ids.filter((id) => ONLY.includes(id));

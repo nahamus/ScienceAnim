@@ -32,11 +32,24 @@ const ORDER = [
   'seasons', 'coriolis', 'lightning', 'tornado', 'rainbows', 'sky-colour', 'aurora', 'greenhouse', 'forest-fire', 'seismic-waves', 'dinosaur-asteroid',
 ];
 
-// Home page shelves, shown above the full grid until the visitor filters or searches.
+// Landing page (#/) contents. The full grid with filters lives at #/browse.
 // START_HERE: a short, cross-field set of first picks. NEW: the latest additions, newest first;
 // these cards also get a "New" badge. Trim NEW as additions stop being recent.
 export const START_HERE = ['black-hole', 'double-pendulum', 'llm-sampling', 'dna', 'mandelbrot', 'seasons'];
 export const NEW = ['aes', 'post-quantum', 'tcp-udp', 'primes', 'crispr', 'schrodingers-cat', 'red-blood-cells'];
+// The picture on each field's tile in "Explore by field": a striking sim not already in the shelves above.
+export const FIELD_COVERS = {
+  physics: 'refraction',
+  ai: 'neural-network',
+  quantum: 'bec',
+  astronomy: 'galaxy-collisions',
+  chemistry: 'orbitals',
+  biology: 'turing-patterns',
+  math: 'lorenz',
+  cs: 'tsp',
+  tech: 'power-grid',
+  earth: 'aurora',
+};
 
 const rank = (id) => {
   const i = ORDER.indexOf(id);
