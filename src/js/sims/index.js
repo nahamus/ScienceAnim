@@ -32,6 +32,12 @@ const ORDER = [
   'seasons', 'coriolis', 'lightning', 'tornado', 'rainbows', 'sky-colour', 'aurora', 'greenhouse', 'forest-fire', 'seismic-waves', 'dinosaur-asteroid',
 ];
 
+// Home page shelves, shown above the full grid until the visitor filters or searches.
+// START_HERE: a short, cross-field set of first picks. NEW: the latest additions, newest first;
+// these cards also get a "New" badge. Trim NEW as additions stop being recent.
+export const START_HERE = ['black-hole', 'double-pendulum', 'llm-sampling', 'dna', 'mandelbrot', 'seasons'];
+export const NEW = ['aes', 'post-quantum', 'tcp-udp', 'primes', 'crispr', 'schrodingers-cat', 'red-blood-cells'];
+
 const rank = (id) => {
   const i = ORDER.indexOf(id);
   return i < 0 ? 999 : i;

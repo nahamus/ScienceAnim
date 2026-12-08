@@ -5,6 +5,7 @@ import { CATEGORIES, CATEGORY, ICONS } from './categories.js';
 import { drawGlow, rgba, TAU } from './core/util.js';
 import { lessonHash, MAX_STEPS } from './lesson.js';
 import { copyText } from './player.js';
+import { START_HERE, NEW } from './sims/index.js';
 
 const THUMB_VERSION = 'v2';
 const thumbCache = new Map();
@@ -64,8 +65,8 @@ async function pumpThumbs() {
     } catch {
       /* storage full or blocked: keep the in-memory copy */
     }
-    const img = g.el.querySelector(`.card[data-id="${s.id}"] .thumb-img`);
-    if (img) {
+    // a sim can have two cards: one in a shelf, one in the grid
+    for (const img of g.el.querySelectorAll(`.card[data-id="${s.id}"] .thumb-img`)) {
       img.style.backgroundImage = `url(${url})`;
       img.classList.add('ready');
     }
@@ -123,6 +124,10 @@ export class Gallery {
           <h1>See how the universe <em>works</em>.</h1>
           <p>Cinematic, interactive simulations of the ideas behind science — from quantum particles to black holes,
           evolution to neural networks. Each one tells a short guided story, then lets you take the controls.</p>
+          <div class="hero-cta">
+            <button class="btn primary" data-hero="explore">Start exploring</button>
+            <button class="btn" data-hero="random" title="Open a random simulation">Surprise me</button>
+          </div>
           <div class="hero-meta">
             <span><b>${sims.length}</b> simulations</span>
             <span><b>${CATEGORIES.filter((c) => counts[c.id]).length}</b> fields of STEM</span>
@@ -132,12 +137,7 @@ export class Gallery {
       </section>
       <section class="browse">
         <div class="filters">
-          <div class="pills">
-            <button data-f="all">All <small>${sims.length}</small></button>
-            ${CATEGORIES.filter((c) => counts[c.id])
-              .map((c) => `<button data-f="${c.id}" style="--c:${c.color}"><i>${c.icon}</i>${c.name} <small>${counts[c.id]}</small></button>`)
-              .join('')}
-          </div>
+          <!-- tools come first: on phones they are the sticky row and the pills scroll away below them -->
           <div class="tools">
             <label class="age">
               <select aria-label="Age range">
@@ -145,10 +145,18 @@ export class Gallery {
                 ${AGE_BANDS.map((b) => `<option value="${b.id}">Ages ${b.id.replace('-', '–')}</option>`).join('')}
               </select>
             </label>
-            <label class="search">${ICONS.search}<input type="search" placeholder="Search simulations or topics…" aria-label="Search simulations"></label>
+            <label class="search">${ICONS.search}<input type="search" placeholder="Search topics…" aria-label="Search simulations"></label>
             <button class="btn lesson-toggle" aria-pressed="false" aria-label="Make a lesson" title="Pick simulations to teach in order, then share one link">${ICONS.book}<span>Make a lesson</span></button>
           </div>
+          <div class="pills">
+            <button data-f="all">All <small>${sims.length}</small></button>
+            ${CATEGORIES.filter((c) => counts[c.id])
+              .map((c) => `<button data-f="${c.id}" style="--c:${c.color}"><i>${c.icon}</i>${c.name} <small>${counts[c.id]}</small></button>`)
+              .join('')}
+          </div>
         </div>
+        <div class="shelves"></div>
+        <h2 class="grid-head">All simulations</h2>
         <div class="grid"></div>
         <p class="empty" hidden>No simulations match those filters.</p>
       </section>
@@ -174,6 +182,16 @@ export class Gallery {
     this.grid = el.querySelector('.grid');
     this.cards = sims.map((s) => this.card(s));
     this.cards.forEach((c) => this.grid.appendChild(c));
+    this.shelves = el.querySelector('.shelves');
+    this.shelfCards = this.buildShelves();
+
+    el.querySelector('[data-hero=explore]').addEventListener('click', () => {
+      const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.querySelector('.browse').scrollIntoView({ behavior: smooth ? 'smooth' : 'auto' });
+    });
+    el.querySelector('[data-hero=random]').addEventListener('click', () => {
+      location.hash = `#/sim/${sims[Math.floor(Math.random() * sims.length)].id}`;
+    });
 
     el.querySelectorAll('.pills button').forEach((b) =>
       b.addEventListener('click', () => {
@@ -199,6 +217,33 @@ export class Gallery {
     this.queueThumbs();
   }
 
+  /** "Start here" and "New" rows above the grid. Their cards repeat grid cards, so they're kept apart from this.cards. */
+  buildShelves() {
+    const byId = new Map(this.sims.map((s) => [s.id, s]));
+    const shelves = [
+      { title: 'Start here', sub: 'A favourite from six different fields', ids: START_HERE },
+      { title: 'New', sub: 'The latest simulations', ids: NEW },
+    ];
+    const cards = [];
+    for (const shelf of shelves) {
+      const sims = shelf.ids.map((id) => byId.get(id)).filter(Boolean);
+      if (!sims.length) continue;
+      const sec = document.createElement('section');
+      sec.className = 'shelf';
+      sec.setAttribute('aria-label', shelf.title);
+      sec.innerHTML = `<header><h2>${shelf.title}</h2><p>${shelf.sub}</p></header><div class="shelf-row"></div>`;
+      const row = sec.querySelector('.shelf-row');
+      sims.forEach((s, i) => {
+        const c = this.card(s);
+        c.style.setProperty('--i', i);
+        row.appendChild(c);
+        cards.push(c);
+      });
+      this.shelves.appendChild(sec);
+    }
+    return cards;
+  }
+
   card(s) {
     const cat = CATEGORY[s.category];
     const a = document.createElement('a');
@@ -207,7 +252,7 @@ export class Gallery {
     a.style.setProperty('--c', cat.color);
     a.dataset.id = s.id;
     a.innerHTML = `
-      <div class="thumb"><div class="thumb-img"></div><div class="thumb-live"></div><span class="play">${ICONS.play}</span><span class="pick" aria-hidden="true"></span></div>
+      <div class="thumb"><div class="thumb-img"></div><div class="thumb-live"></div><span class="play">${ICONS.play}</span><span class="pick" aria-hidden="true"></span>${NEW.includes(s.id) ? '<span class="new-tag">New</span>' : ''}</div>
       <div class="meta">
         <span class="cat"><i>${cat.icon}</i>${cat.name}${s.ages ? `<em>${agesLabel(s.ages)}</em>` : ''}</span>
         <h3>${s.title}</h3>
@@ -288,6 +333,7 @@ export class Gallery {
     t.setAttribute('aria-pressed', String(on));
     t.classList.toggle('on', on);
     this.renderLesson();
+    this.syncShelves();
   }
 
   togglePick(id) {
@@ -338,11 +384,9 @@ export class Gallery {
     const host = card.querySelector('.thumb-live');
     try {
       const r = new Runner(host, s, { interactive: false, thumbnail: true, maxDpr: 1.5 });
-      const ch = s.story?.[0];
-      if (ch) {
-        r.applyParams(ch.params, 0);
-        ch.enter?.(r.sim, r);
-      }
+      // open on the still image's chapter, so the card doesn't jump to a different scene on hover. Most sims
+      // fast-forward to the very frame within 40 ms; heavy ones (fluids, long trails) start partway through it.
+      warmUp(r, s, 40);
       r.start();
       card._runner = r;
       card.classList.add('live');
@@ -379,6 +423,14 @@ export class Gallery {
       if (ok) c.style.setProperty('--i', shown++);
     });
     this.el.querySelector('.empty').hidden = shown > 0;
+    this.syncShelves();
+  }
+
+  /** Shelves show only on the unfiltered home page: a filter, search or lesson picking works on the grid alone. */
+  syncShelves() {
+    const home = this.filter === 'all' && this.age === 'all' && !this.query && !this.picking;
+    this.shelves.hidden = !home;
+    this.el.querySelector('.grid-head').hidden = !home;
   }
 
   async queueThumbs() {
@@ -393,13 +445,20 @@ export class Gallery {
       }
     };
     const prebuiltFor = (s) => files?.[s.id];
-    const fetchThumb = (i) => {
-      const s = this.sims[i];
-      const el = this.cards[i].querySelector('.thumb-img');
+    const byId = new Map(this.sims.map((s) => [s.id, s]));
+    const allCards = [...this.shelfCards, ...this.cards];
+    const fetched = new Set();
+    const fetchThumb = (s) => {
+      if (fetched.has(s.id)) return;
+      fetched.add(s.id);
       const img = new Image();
       img.onload = () => {
-        el.style.backgroundImage = `url(${img.src})`;
-        el.classList.add('ready');
+        for (const c of allCards) {
+          if (c.dataset.id !== s.id) continue;
+          const el = c.querySelector('.thumb-img');
+          el.style.backgroundImage = `url(${img.src})`;
+          el.classList.add('ready');
+        }
       };
       img.onerror = () => {
         // missing from this deploy: render it here instead
@@ -417,20 +476,22 @@ export class Gallery {
           for (const e of entries) {
             if (!e.isIntersecting) continue;
             this.thumbObserver.unobserve(e.target);
-            fetchThumb(this.cards.indexOf(e.target));
+            fetchThumb(byId.get(e.target.dataset.id));
           }
         },
         { rootMargin: '800px 0px' },
       );
     }
-    this.sims.forEach((s, i) => {
-      if (!prebuiltFor(s)) return;
-      if (lazy) this.thumbObserver.observe(this.cards[i]);
-      else fetchThumb(i);
-    });
-    const visible = (s) => !this.cards[this.sims.indexOf(s)].hidden;
-    // cards in the current filter first, so the visible grid fills in before the rest
-    thumbQueue = this.sims.filter((s) => !prebuiltFor(s) && !cachedThumb(s.id)).sort((a, b) => visible(b) - visible(a));
+    for (const c of allCards) {
+      const s = byId.get(c.dataset.id);
+      if (!prebuiltFor(s)) continue;
+      if (lazy) this.thumbObserver.observe(c);
+      else fetchThumb(s);
+    }
+    const shelved = new Set(this.shelfCards.map((c) => c.dataset.id));
+    const priority = (s) => (shelved.has(s.id) && !this.shelves.hidden ? 2 : 0) + (this.cards[this.sims.indexOf(s)].hidden ? 0 : 1);
+    // shelves, then cards in the current filter, so what's on screen fills in before the rest
+    thumbQueue = this.sims.filter((s) => !prebuiltFor(s) && !cachedThumb(s.id)).sort((a, b) => priority(b) - priority(a));
     startPump();
   }
 
@@ -443,6 +504,27 @@ export class Gallery {
   }
 }
 
+/**
+ * Set a runner up at its thumbnail scene: the sim's thumbChapter, advanced thumbFrames − 1 frames without
+ * drawing (the caller draws the last one). With budgetMs, stop early once that much time has gone, so a
+ * hover preview never stalls the page on a heavy simulation.
+ */
+function warmUp(r, s, budgetMs = Infinity) {
+  const ch = s.story?.[s.thumbChapter ?? 0];
+  if (ch) {
+    r.applyParams(ch.params, 0);
+    ch.enter?.(r.sim, r);
+  }
+  const frames = s.thumbFrames ?? 150;
+  const until = performance.now() + budgetMs;
+  for (let i = 0; i < frames - 1; i++) {
+    r.time += 1 / 60;
+    r.sim.update?.(1 / 60);
+    r.frame++;
+    if (performance.now() > until) break;
+  }
+}
+
 /** Run a simulation off-screen for a moment and snapshot it. */
 export function renderThumb(s, width = 560, height = 350) {
   const host = document.createElement('div');
@@ -451,18 +533,7 @@ export function renderThumb(s, width = 560, height = 350) {
   let r;
   try {
     r = new Runner(host, s, { width, height, interactive: false, thumbnail: true, maxDpr: 1, preserve: true });
-    const ch = s.story?.[s.thumbChapter ?? 0];
-    if (ch) {
-      r.applyParams(ch.params, 0);
-      ch.enter?.(r.sim, r);
-    }
-    // advance the physics without drawing, then render the final frame once
-    const frames = s.thumbFrames ?? 150;
-    for (let i = 0; i < frames - 1; i++) {
-      r.time += 1 / 60;
-      r.sim.update?.(1 / 60);
-      r.frame++;
-    }
+    warmUp(r, s);
     r.step(1 / 60);
     return r.canvas.toDataURL('image/jpeg', 0.84);
   } catch (err) {

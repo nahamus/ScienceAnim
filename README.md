@@ -71,7 +71,7 @@ src/
       gl.js                fullscreen fragment-shader helper
       util.js              maths, colour maps, glow sprites, drawing helpers, spatial hash
     sims/
-      index.js             registers every sims/<field>/<name>.js (lazy-loaded) and sets display order
+      index.js             registers every sims/<field>/<name>.js (lazy-loaded) and sets display order and the home page shelves (START_HERE, NEW)
       physics/ ai/ astronomy/ chemistry/ biology/ math/ cs/ tech/ earth/
 tools/
   sim-manifest.js          Vite plugin: reads each sim's gallery metadata at build time
@@ -86,7 +86,7 @@ Each simulation is its own code chunk, downloaded only when it is opened (or whe
 
 ### Adding a simulation
 
-Create `src/js/sims/<field>/<id>.js` exporting a definition; it is picked up automatically (add the id to `ORDER` in `sims/index.js` to place it). `id`, `title`, `category`, `tagline`, `blurb`, `ages` and `topics` (and `keywords`, if used) must be plain literals, because the gallery reads them at build time without loading the simulation. Restart `npm run dev` after adding a new file.
+Create `src/js/sims/<field>/<id>.js` exporting a definition; it is picked up automatically (add the id to `ORDER` in `sims/index.js` to place it, and to the front of `NEW` there so it gets the home page's *New* shelf and badge; drop ids from the end of `NEW` once they stop being recent). `id`, `title`, `category`, `tagline`, `blurb`, `ages` and `topics` (and `keywords`, if used) must be plain literals, because the gallery reads them at build time without loading the simulation. Restart `npm run dev` after adding a new file.
 
 ```js
 export default {

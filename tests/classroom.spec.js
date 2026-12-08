@@ -63,7 +63,7 @@ test.describe('classroom', () => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('./#/');
     await page.getByRole('button', { name: 'Make a lesson' }).click();
-    for (const id of ['refraction', 'rainbows', 'vision']) await page.locator(`.card[data-id="${id}"]`).click();
+    for (const id of ['refraction', 'rainbows', 'vision']) await page.locator(`.grid .card[data-id="${id}"]`).click();
     await expect(page).toHaveURL(/#\/$/); // picking doesn't open the cards
     await page.getByLabel('Lesson title').fill('Light & sight');
     // reorder: move "How We See" (3rd) earlier

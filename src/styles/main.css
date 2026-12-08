@@ -60,24 +60,33 @@ kbd { font-family: var(--mono); font-size: 0.85em; padding: 1px 6px; border: 1px
 
 /* ------------------------------------------------------------ gallery */
 .gallery { min-height: 100vh; }
-.hero { position: relative; min-height: min(78vh, 720px); display: flex; align-items: flex-end; overflow: hidden; border-bottom: 1px solid var(--line); }
+/* short enough that the first row of simulations shows at the bottom of the first screen */
+.hero { position: relative; min-height: min(58vh, 560px); display: flex; align-items: flex-end; overflow: hidden; border-bottom: 1px solid var(--line); }
 .hero::before { content: ''; position: absolute; inset: 0; background:
   radial-gradient(900px 500px at 15% 10%, rgba(91, 140, 255, 0.18), transparent 60%),
   radial-gradient(800px 600px at 90% 30%, rgba(167, 139, 250, 0.14), transparent 60%),
   radial-gradient(700px 400px at 60% 110%, rgba(46, 230, 166, 0.1), transparent 60%); }
 .hero::after { content: ''; position: absolute; inset: auto 0 0 0; height: 40%; background: linear-gradient(transparent, var(--bg)); pointer-events: none; }
 .hero-bg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.hero-inner { position: relative; z-index: 1; padding: 0 clamp(16px, 5vw, 72px) clamp(40px, 8vh, 88px); max-width: 1100px; pointer-events: none; }
-.brand { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-weight: 600; letter-spacing: 0.02em; color: var(--ink2); margin-bottom: 28px; }
+.hero-inner { position: relative; z-index: 1; padding: clamp(28px, 6vh, 64px) clamp(16px, 5vw, 72px) clamp(28px, 5vh, 56px); max-width: 1100px; pointer-events: none; }
+.brand { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-weight: 600; letter-spacing: 0.02em; color: var(--ink2); margin-bottom: 22px; }
 .logo { width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #fff 0 18%, #5b8cff 40%, transparent 72%); box-shadow: 0 0 24px #5b8cff; }
-.hero h1 { font-family: var(--display); font-weight: 600; font-size: clamp(40px, 7.4vw, 96px); line-height: 0.98; letter-spacing: -0.035em; margin: 0 0 22px; }
+.hero h1 { font-family: var(--display); font-weight: 600; font-size: clamp(38px, 6.4vw, 84px); line-height: 0.98; letter-spacing: -0.035em; margin: 0 0 18px; }
 .hero h1 em { font-family: var(--serif); font-weight: 400; font-style: italic; letter-spacing: -0.01em; background: linear-gradient(100deg, #9db7ff, #c4a6ff 45%, #6ff0c8); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: 0.06em; }
-.hero p { font-size: clamp(16px, 1.6vw, 19px); line-height: 1.6; color: var(--ink2); max-width: 640px; margin: 0 0 28px; }
+.hero p { font-size: clamp(16px, 1.6vw, 19px); line-height: 1.6; color: var(--ink2); max-width: 640px; margin: 0 0 24px; }
+.hero-cta { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 24px; pointer-events: auto; }
+.hero-cta .btn { height: 42px; padding: 0 20px; font-size: 14.5px; border-radius: 12px; }
+.hero-cta .btn:not(.primary) { backdrop-filter: blur(6px); }
 .hero-meta { display: flex; flex-wrap: wrap; gap: 10px 26px; font-size: 13px; color: var(--ink3); }
 .hero-meta b { color: var(--ink); font-family: var(--display); font-size: 15px; margin-right: 4px; }
 
 .browse { padding: 26px clamp(16px, 5vw, 72px) 40px; }
-.filters { position: sticky; top: 0; z-index: 5; display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 14px 0; margin-bottom: 14px; background: linear-gradient(var(--bg) 70%, transparent); }
+.filters { position: sticky; top: 0; z-index: 5; display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 14px 0; margin-bottom: 14px; background: var(--bg); }
+/* the bar is solid, with a short fade just below it, so nothing shows through behind the search box */
+.filters::after, .tools::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 16px; background: linear-gradient(var(--bg), transparent); pointer-events: none; }
+.tools::after { display: none; }
+/* the tools come first in the page, for phones (see the 600px query); on wider screens the pills lead */
+.filters .pills { order: -1; }
 .pills { display: flex; flex-wrap: wrap; gap: 8px; }
 .pills button { --c: var(--ink); display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.03); cursor: pointer; font-size: 13px; font-weight: 500; color: var(--ink2); transition: all 0.2s; }
 .pills button i { width: 15px; height: 15px; color: var(--c); }
@@ -100,6 +109,24 @@ kbd { font-family: var(--mono); font-size: 0.85em; padding: 1px 6px; border: 1px
 .search svg { width: 16px; height: 16px; color: var(--ink3); flex: none; }
 .search input { flex: 1; background: none; border: 0; outline: 0; color: var(--ink); font: inherit; font-size: 14px; min-width: 0; }
 .search:focus-within { border-color: var(--line2); }
+
+/* home page shelves ("Start here", "New"): one row each that scrolls sideways */
+.shelves[hidden], .grid-head[hidden] { display: none; }
+.shelf { margin-bottom: 34px; }
+.shelf header { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.shelf h2, .grid-head { font-family: var(--display); font-weight: 600; font-size: 22px; letter-spacing: -0.015em; margin: 0; }
+.shelf header p { margin: 0; font-size: 13.5px; color: var(--ink3); }
+.grid-head { margin-bottom: 14px; }
+.shelf-row {
+  display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 3 * 18px) / 4); gap: 18px;
+  overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: thin; scrollbar-color: var(--line2) transparent;
+  /* room for the hover lift and glow, which the scroll box would otherwise clip */
+  padding: 6px 0 18px; margin: -6px 0 -18px;
+}
+.shelf-row .card { scroll-snap-align: start; }
+@media (max-width: 1100px) { .shelf-row { grid-auto-columns: calc((100% - 2 * 18px) / 3); } }
+@media (max-width: 800px) { .shelf-row { grid-auto-columns: calc((100% - 18px) / 2); } }
+.new-tag { position: absolute; z-index: 2; top: 12px; right: 12px; padding: 3px 9px; border-radius: 999px; background: var(--c); color: #05070f; font: 700 11px var(--display); letter-spacing: 0.06em; text-transform: uppercase; }
 
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 18px; }
 .card {
@@ -262,7 +289,25 @@ input[type='range']:hover::-webkit-slider-thumb { box-shadow: 0 0 0 7px var(--ac
 @media (max-width: 600px) {
   /* no wrap: a wrapping column sizes its width to the longest row (all the pills in one line),
      which pushed the pill row and the search box far past the edge of the screen */
-  .filters { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+  /* only the tools stick, in one row (age, search, lesson); the field pills scroll away under them */
+  .filters { display: contents; }
+  .filters::after { display: none; }
+  .tools { position: sticky; top: 0; z-index: 5; padding: 10px 0; background: var(--bg); }
+  .tools::after { display: block; }
+  .tools .search { flex: 1 1 0; }
+  .age select { width: 104px; }
+  .filters .pills { margin-top: 4px; margin-bottom: 18px; } /* top and bottom only: the sides bleed (below) */
+  .hero { min-height: 0; }
+  .hero-inner { padding-top: 36px; }
+  .hero p { font-size: 15.5px; margin-bottom: 20px; }
+  .hero-meta { display: none; }
+  .hero-cta { margin-bottom: 0; }
+  /* about one and a half cards, so the row clearly scrolls; it bleeds to the screen edges like the pills */
+  .shelf-row {
+    grid-auto-columns: 78%; scrollbar-width: none; scroll-padding: 0 clamp(16px, 5vw, 72px);
+    margin: -6px calc(-1 * clamp(16px, 5vw, 72px)) -18px; padding: 6px clamp(16px, 5vw, 72px) 18px;
+  }
+  .shelf-row::-webkit-scrollbar { display: none; }
   /* the pill row scrolls edge to edge: bleed out by exactly the page gutter (.browse padding) */
   .pills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * clamp(16px, 5vw, 72px)); padding: 0 clamp(16px, 5vw, 72px); }
   .pills::-webkit-scrollbar { display: none; }
@@ -446,7 +491,6 @@ input[type='range']:hover::-webkit-slider-thumb { box-shadow: 0 0 0 7px var(--ac
   .lesson-bar { gap: 8px; padding: 8px 10px; }
   .lesson-bar ol { display: none; }
   .lb-title { flex: 1; }
-  .tools { flex-wrap: wrap; }
   .lesson-toggle span { display: none; }
 }
 
