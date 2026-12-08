@@ -402,10 +402,13 @@ export class Gallery {
       if (visit.of) progress = `<span class="progress" style="--p:${((visit.ch + 1) / visit.of).toFixed(3)}"></span>`;
       a.classList.add('resume');
     }
+    // ages, and how long the story is (a resume card already says "Chapter 3 of 6")
+    const length = !visit && s.chapters ? `${s.chapters} chapter${s.chapters === 1 ? '' : 's'}` : '';
+    const extra = [agesLabel(s.ages), length].filter(Boolean).join(' · ');
     a.innerHTML = `
       <div class="thumb"><div class="thumb-img"></div><div class="thumb-live"></div><span class="play">${ICONS.play}</span><span class="pick" aria-hidden="true"></span>${NEW.includes(s.id) && !visit ? '<span class="new-tag">New</span>' : ''}${progress}</div>
       <div class="meta">
-        <span class="cat"><i>${cat.icon}</i>${cat.name}${s.ages ? `<em>${agesLabel(s.ages)}</em>` : ''}</span>
+        <span class="cat"><span class="cat-field"><i>${cat.icon}</i>${cat.name}</span>${extra ? `<em>${extra}</em>` : ''}</span>
         <h3>${s.title}</h3>
         <p>${s.tagline || ''}</p>
         ${foot}
@@ -587,6 +590,9 @@ export class Gallery {
     this.el.querySelector('.browse-sub').textContent =
       `${shown} simulation${shown === 1 ? '' : 's'}` + (this.query ? ` matching “${this.rawQuery.trim()}”` : field?.about ? ` · ${field.about}` : '');
     this.el.style.setProperty('--c', field?.color || 'var(--accent)');
+    // a page of one field: every card naming that field again is just noise
+    this.el.classList.toggle('one-field', !!field);
+    this.syncPills(true);
     document.title = `${field ? field.name : 'All simulations'} · ScienceAnim`;
 
     // the address describes the view without adding history entries for every pill or keystroke
@@ -595,6 +601,34 @@ export class Gallery {
     if (this.rawQuery.trim()) p.set('q', this.rawQuery.trim());
     this.hash = `#/browse${String(p) ? `?${p}` : ''}`;
     if (location.hash !== this.hash) history.replaceState(null, '', this.hash);
+  }
+
+  /**
+   * The field pills are one row that scrolls sideways. Fade whichever edge has more pills past it,
+   * and (when the field changes) bring the selected pill into view.
+   */
+  syncPills(reveal = false) {
+    const pills = this.el.querySelector('.pills');
+    if (!pills) return;
+    if (!this.pillsBound) {
+      this.pillsBound = true;
+      pills.addEventListener('scroll', () => this.syncPills(), { passive: true });
+      this.pillsRO = new ResizeObserver(() => this.syncPills());
+      this.pillsRO.observe(pills);
+      // the web font widens every pill once it loads, which can push the selected one out of view again
+      document.fonts?.ready.then(() => {
+        this.pillShown = null;
+        if (this.el.isConnected) this.syncPills(true);
+      });
+    }
+    const on = pills.querySelector('.on');
+    if (reveal && on && on.dataset.f !== this.pillShown) {
+      this.pillShown = on.dataset.f;
+      const pr = pills.getBoundingClientRect(), br = on.getBoundingClientRect();
+      if (br.left < pr.left || br.right > pr.right) pills.scrollLeft += br.left - pr.left - 24;
+    }
+    pills.classList.toggle('more-left', pills.scrollLeft > 2);
+    pills.classList.toggle('more-right', pills.scrollLeft + pills.clientWidth < pills.scrollWidth - 2);
   }
 
   async queueThumbs() {
@@ -665,6 +699,7 @@ export class Gallery {
   destroy() {
     if (activeGallery === this) activeGallery = null;
     this.thumbObserver?.disconnect();
+    this.pillsRO?.disconnect();
     this.hero?.destroy();
     removeEventListener('keydown', this.onKey);
     this.cards.forEach((c) => this.stopPreview(c));

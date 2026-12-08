@@ -135,7 +135,13 @@ kbd { font-family: var(--mono); font-size: 0.85em; padding: 1px 6px; border: 1px
 .tools::after { display: none; }
 /* the tools come first in the page, for phones (see the 600px query); on wider screens the pills lead */
 .filters .pills { order: -1; }
-.pills { display: flex; flex-wrap: wrap; gap: 8px; }
+/* one row that scrolls sideways (fading at an edge with more pills past it); padded so focus rings aren't clipped */
+.pills { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; scrollbar-width: none; flex: 1 1 100%; min-width: 0; padding: 3px 2px; margin: -3px -2px; }
+.pills::-webkit-scrollbar { display: none; }
+.pills button { flex: none; }
+.pills.more-left { mask-image: linear-gradient(90deg, transparent, #000 56px); }
+.pills.more-right { mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent); }
+.pills.more-left.more-right { mask-image: linear-gradient(90deg, transparent, #000 56px, #000 calc(100% - 56px), transparent); }
 .pills button { --c: var(--ink); display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.03); cursor: pointer; font-size: 13px; font-weight: 500; color: var(--ink2); transition: all 0.2s; }
 .pills button i { width: 15px; height: 15px; color: var(--c); }
 .pills button small { font-size: 11px; color: var(--ink3); font-family: var(--mono); }
@@ -252,6 +258,10 @@ button.more { border: 0; background: none; padding: 0; font: inherit; font-size:
 .meta { padding: 16px 18px 20px; }
 .cat { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--c); }
 .cat i { width: 14px; height: 14px; }
+.cat-field { display: inline-flex; align-items: center; gap: 6px; }
+/* on a page of one field, the cards don't repeat its name: ages and story length only */
+.one-field .card .cat-field { display: none; }
+.one-field .card .cat em { margin-left: 0; padding-left: 0; border-left: 0; }
 .meta h3 { font-family: var(--display); font-weight: 600; font-size: 20px; letter-spacing: -0.015em; margin: 8px 0 6px; }
 .meta p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink2); }
 .empty { color: var(--ink3); text-align: center; padding: 60px 0; }
@@ -417,9 +427,9 @@ input[type='range']:hover::-webkit-slider-thumb { box-shadow: 0 0 0 7px var(--ac
   }
   .shelf-row::-webkit-scrollbar { display: none; }
   /* the pill row scrolls edge to edge: bleed out by exactly the page gutter (.browse padding) */
-  .pills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * clamp(16px, 5vw, 72px)); padding: 0 clamp(16px, 5vw, 72px); }
-  .pills::-webkit-scrollbar { display: none; }
-  .pills button { flex: none; }
+  .pills { margin: -3px calc(-1 * clamp(16px, 5vw, 72px)); padding: 3px clamp(16px, 5vw, 72px); }
+  /* a scrolling flex row can drop its end padding: a spacer keeps the last pill off the screen edge */
+  .pills::after { content: ''; flex: 0 0 calc(clamp(16px, 5vw, 72px) - 8px); }
 }
 /* portrait phones: the story card docks under the stage instead of covering the simulation */
 @media (max-width: 600px) and (orientation: portrait) {

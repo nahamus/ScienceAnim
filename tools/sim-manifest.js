@@ -2,7 +2,7 @@
 // so the gallery can show all cards without downloading each simulation's code.
 //
 //   import MANIFEST from 'virtual:sim-manifest';
-//   // [{ file: './physics/projectile.js', id, title, category, tagline, blurb, keywords }, ...]
+//   // [{ file: './physics/projectile.js', id, title, category, tagline, blurb, keywords, chapters }, ...]
 //
 // Fields are read statically from each `export default { ... }`; they must be plain string
 // literals (or an array of string literals for `keywords`).
@@ -35,6 +35,11 @@ export function readSimMeta(file) {
   const meta = {};
   for (const prop of decl.declaration.properties) {
     const key = prop.type === 'Property' && (prop.key.name ?? prop.key.value);
+    // the story's length, so a card can say how long it is: an inline array of chapter objects
+    if (key === 'story' && prop.value.type === 'ArrayExpression' && prop.value.elements.every((e) => e?.type === 'ObjectExpression')) {
+      meta.chapters = prop.value.elements.length;
+      continue;
+    }
     if (!FIELDS.includes(key)) continue;
     const v = literal(prop.value);
     if (v === undefined) throw new Error(`${file}: \`${key}\` must be a plain string literal`);

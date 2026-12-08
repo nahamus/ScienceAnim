@@ -99,6 +99,7 @@ test.describe('gallery', () => {
       expect(s.ages?.length, `${s.id} ages`).toBeGreaterThan(0);
       expect(s.ages.every((a) => bands.includes(a)), `${s.id} ages ${s.ages}`).toBe(true);
       expect(s.topics?.length, `${s.id} topics`).toBeGreaterThan(0);
+      expect(s.chapters, `${s.id} story length (an inline story array)`).toBeGreaterThan(0);
     }
   });
 
@@ -264,6 +265,31 @@ test.describe('gallery', () => {
     await page.reload();
     await expect(page.locator('.field-tile').first()).toBeVisible();
     await expect(row).toHaveCount(0);
+  });
+
+  test('a field page says what each card holds without repeating the field, and shows its pill', async ({ page }) => {
+    await page.route((url) => !isLocal(url.href), (route) => route.abort());
+    const projectile = SIMS.find((s) => s.id === 'projectile');
+    const card = page.locator('.grid .card[data-id="projectile"] .cat');
+    await page.goto('./#/browse');
+    await expect(card.locator('.cat-field')).toBeVisible(); // all fields: the name tells cards apart
+    await expect(card.locator('em')).toHaveText(`Ages 14+ · ${projectile.chapters} chapters`);
+    await page.goto('./#/browse?f=physics');
+    await expect(card.locator('.cat-field')).toBeHidden();
+    await expect(card.locator('em')).toBeVisible();
+
+    // the last field's pill starts off screen; arriving on its page scrolls it into view
+    const last = await page.locator('.pills button').last().getAttribute('data-f');
+    await page.goto(`./#/browse?f=${last}`);
+    await page.evaluate(() => document.fonts.ready);
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const p = document.querySelector('.pills').getBoundingClientRect(), b = document.querySelector('.pills .on').getBoundingClientRect();
+          return b.left >= Math.max(0, p.left) - 1 && b.right <= Math.min(innerWidth, p.right) + 1;
+        }),
+      )
+      .toBe(true);
   });
 
   test('the browse page keeps its field and search in the address, and a simulation returns to it', async ({ page }) => {
